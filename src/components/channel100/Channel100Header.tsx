@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import {
   Tv,
   Film,
@@ -66,6 +66,17 @@ export const Channel100Header: React.FC<Channel100HeaderProps> = ({
     tracker: null,
     favorites: null,
   });
+
+  useEffect(() => {
+    const activeBtn = tabRefs.current[currentCat];
+    if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+      activeBtn.scrollIntoView({
+        behavior: "smooth",
+        inline: "center",
+        block: "nearest",
+      });
+    }
+  }, [currentCat]);
 
   function handleTabKeyDown(e: React.KeyboardEvent, cat: MediaKind) {
     const idx = TAB_ORDER.indexOf(cat);

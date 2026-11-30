@@ -368,7 +368,7 @@ export const LedgerOverview: React.FC<LedgerOverviewProps> = ({
           display: "grid",
           gridTemplateColumns:
             overview.subscriptions.length > 0 && overview.incomes.length > 0
-              ? "repeat(auto-fit, minmax(320px, 1fr))"
+              ? "repeat(auto-fit, minmax(min(320px, 100%), 1fr))"
               : "1fr",
           gap: "20px",
         }}

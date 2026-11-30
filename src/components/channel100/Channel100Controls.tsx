@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo } from "react";
-import { RotateCcw, LayoutGrid, List, Search } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { RotateCcw, LayoutGrid, List, Search, SlidersHorizontal } from "lucide-react";
 import {
   Channel100Store,
   ChannelMediaItem,
@@ -64,6 +64,19 @@ export const Channel100Controls: React.FC<Channel100ControlsProps> = ({
     (filters.releasePeriod && filters.releasePeriod !== "all") ||
     filters.q.trim() !== "";
 
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const activeSelectFilterCount = useMemo(() => {
+    let n = 0;
+    if (filters.status !== "all") n++;
+    if (filters.genre !== "all") n++;
+    if (filters.where !== "all") n++;
+    if (filters.len !== "all") n++;
+    if (filters.lang && filters.lang !== "all") n++;
+    if (filters.customKind && filters.customKind !== "all") n++;
+    return n;
+  }, [filters]);
+
   function handleClearAllFilters() {
     onUpdateFilters({
       status: "all",
@@ -110,6 +123,21 @@ export const Channel100Controls: React.FC<Channel100ControlsProps> = ({
           )}
         </label>
 
+        {/* Mobile Filter Drawer Toggle */}
+        <button
+          type="button"
+          className={`ch100-mobile-filter-tog ${mobileFiltersOpen || activeSelectFilterCount > 0 ? "is-active" : ""}`}
+          aria-expanded={mobileFiltersOpen}
+          aria-controls="ch100-selects-drawer"
+          onClick={() => setMobileFiltersOpen((prev) => !prev)}
+        >
+          <SlidersHorizontal size={14} strokeWidth={2.2} aria-hidden="true" />
+          <span>Filters</span>
+          {activeSelectFilterCount > 0 && (
+            <small className="ch100-filter-badge">{activeSelectFilterCount}</small>
+          )}
+        </button>
+
         {/* Release Timeframe Pills (Day / Week / Month / Year) */}
         {cat === "releases" && (
           <div
@@ -132,7 +160,10 @@ export const Channel100Controls: React.FC<Channel100ControlsProps> = ({
         )}
 
         {/* Filter Selects */}
-        <div className="ch100-selects-group">
+        <div
+          id="ch100-selects-drawer"
+          className={`ch100-selects-group ${mobileFiltersOpen ? "is-open" : ""}`}
+        >
           {(cat === "tracker" || cat === "releases" || languages.length > 1) && (
             <select
               className={`ch100-sel sel ${filters.lang && filters.lang !== "all" ? "is-active" : ""}`}

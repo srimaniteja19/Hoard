@@ -91,6 +91,8 @@ export const CounterGapsRules: React.FC = () => {
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
+              flexWrap: "wrap",
+              gap: "6px",
               fontFamily: "var(--mono, monospace)",
               fontSize: "11px",
               fontWeight: 800,

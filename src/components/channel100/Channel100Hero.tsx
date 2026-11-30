@@ -54,7 +54,7 @@ export const Channel100Hero: React.FC<Channel100HeroProps> = ({
 
   useEffect(() => {
     if (!menuOpen) return;
-    function handleOutside(e: MouseEvent) {
+    function handleOutside(e: PointerEvent | MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
@@ -62,10 +62,10 @@ export const Channel100Hero: React.FC<Channel100HeroProps> = ({
     function handleEsc(e: KeyboardEvent) {
       if (e.key === "Escape") setMenuOpen(false);
     }
-    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("pointerdown", handleOutside);
     window.addEventListener("keydown", handleEsc);
     return () => {
-      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("pointerdown", handleOutside);
       window.removeEventListener("keydown", handleEsc);
     };
   }, [menuOpen]);

@@ -558,6 +558,7 @@ export const Channel100FavoritesView: React.FC<Channel100FavoritesViewProps> = (
           <div className="ch100-fav-index-list">
             {filteredItems.map((item, idx) => {
               const globalIdx = getGlobalIndex(item.id);
+              const isEditing = editingItemId === item.id;
               return (
                 <div
                   key={item.id}
@@ -591,14 +592,55 @@ export const Channel100FavoritesView: React.FC<Channel100FavoritesViewProps> = (
                       {item.year && (
                         <span className="ch100-fav-year">{item.year}</span>
                       )}
-                      {item.vibe && (
+                      {item.vibe && !isEditing && (
                         <span className="ch100-fav-vibe-pill">{item.vibe}</span>
                       )}
                     </div>
-                    {item.pitch && (
-                      <p className="ch100-fav-index-pitch">
-                        &ldquo;{item.pitch}&rdquo;
-                      </p>
+                    {isEditing ? (
+                      <div className="ch100-fav-inline-editor">
+                        <textarea
+                          rows={2}
+                          value={draftPitch}
+                          onChange={(e) => setDraftPitch(e.target.value)}
+                          placeholder="Why is this an all-timer? Write a 1-line pitch for friends..."
+                        />
+                        <div className="ch100-fav-vibe-picker">
+                          {FAVORITE_VIBES.map((v) => (
+                            <button
+                              key={v}
+                              type="button"
+                              className={`ch100-fav-vibe-opt ${draftVibe === v ? "active" : ""}`}
+                              onClick={() =>
+                                setDraftVibe(draftVibe === v ? "" : v)
+                              }
+                            >
+                              {v}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="ch100-fav-inline-actions">
+                          <button
+                            type="button"
+                            className="ch100-btn-primary"
+                            onClick={() => commitEditItem(item.id)}
+                          >
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            className="ch100-util-btn"
+                            onClick={() => setEditingItemId(null)}
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      item.pitch && (
+                        <p className="ch100-fav-index-pitch">
+                          &ldquo;{item.pitch}&rdquo;
+                        </p>
+                      )
                     )}
                   </div>
                   <div className="ch100-fav-row-controls">

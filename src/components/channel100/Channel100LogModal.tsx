@@ -151,7 +151,11 @@ export const Channel100LogModal: React.FC<Channel100LogModalProps> = ({
     }
 
     previousFocusRef.current = document.activeElement as HTMLElement | null;
-    const timer = setTimeout(() => inputTitleRef.current?.focus(), 60);
+    const timer = setTimeout(() => {
+      if (typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches) {
+        inputTitleRef.current?.focus();
+      }
+    }, 60);
 
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {

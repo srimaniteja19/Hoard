@@ -237,7 +237,7 @@ export const Channel100Modal: React.FC<Channel100ModalProps> = ({
       <div ref={modalRef} className="ch100-modal">
         {/* Colorful Illustrated Modal Banner */}
         <div
-          className={`ch100-modal-banner ${art.pat}`}
+          className={`ch100-modal-banner ${art.pat} ${posterUrl && !imgFailed ? "has-img" : ""}`}
           style={{ backgroundColor: art.bg }}
         >
           {posterUrl && !imgFailed ? (
@@ -268,12 +268,6 @@ export const Channel100Modal: React.FC<Channel100ModalProps> = ({
           <span className="ch100-rank">
             #{String(item.rank).padStart(3, "0")}
           </span>
-
-          <span
-            className="ch100-modal-banner-svg"
-            dangerouslySetInnerHTML={{ __html: art.svg }}
-            aria-hidden="true"
-          />
 
           <div className="ch100-modal-top-actions">
             {onNavigateShow && (prevLabel || nextLabel) && (
@@ -386,6 +380,7 @@ export const Channel100Modal: React.FC<Channel100ModalProps> = ({
                       style={{
                         display: "flex",
                         alignItems: "center",
+                        flexWrap: "wrap",
                         gap: "8px",
                       }}
                     >
@@ -469,7 +464,6 @@ export const Channel100Modal: React.FC<Channel100ModalProps> = ({
                 <dt>Rank</dt>
                 <dd>
                   #{item.rank} in{" "}
-                  {item.kind === "vgf" ? "Very Good Films" : "Letterboxd 500"}
                   {item.kind === "vgf"
                     ? "Very Good Films"
                     : item.kind === "releases"

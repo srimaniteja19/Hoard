@@ -5402,3 +5402,283 @@
 .ledger-container .ledger-modal-header {
   border-bottom: 1px solid var(--lg-border);
 }
+
+/* ── Expense Log / Edit Modal Definitions (Missing Modal Classes Fixed) ── */
+.ledger-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background: rgba(12, 11, 10, 0.62);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ledger-modal-card {
+  width: min(520px, 100%);
+  max-height: min(90vh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--card, var(--paper));
+  color: var(--ink);
+  border: 1.5px solid var(--border-ink, var(--ink));
+  border-radius: 14px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+}
+
+.ledger-modal-card .ledger-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  background: color-mix(in srgb, var(--shelf) 45%, var(--card, var(--paper)));
+}
+
+.ledger-modal-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ledger-modal-title {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ledger-modal-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  background: var(--paper);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ledger-modal-error-banner {
+  margin: 12px 18px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--pink);
+  background: color-mix(in srgb, var(--pink) 14%, var(--paper));
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.ledger-modal-form {
+  padding: 16px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ledger-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ledger-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ledger-form-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  opacity: 0.76;
+}
+
+.ledger-input-amount-wrapper {
+  display: flex;
+  align-items: center;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  border-radius: 8px;
+  background: var(--paper);
+  padding-left: 12px;
+}
+
+.ledger-input-prefix {
+  font-family: var(--mono);
+  font-weight: 800;
+  opacity: 0.7;
+}
+
+.ledger-input-field {
+  width: 100%;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 9px 12px;
+  font-size: 14px;
+  outline: none;
+}
+
+.ledger-input-amount-wrapper .ledger-input-field {
+  border: 0;
+  background: transparent;
+}
+
+.ledger-modal-actions,
+.ledger-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+}
+
+/* ── Ticker Tape Responsive Labels ── */
+.ticker-oracle-label-short {
+  display: none;
+}
+
+/* ── Mobile & Tablet Responsive Overrides for Editorial Ledger ── */
+@media (max-width: 1023px) {
+  .ledger-container .ledger-nav-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ledger-container .ledger-nav-tabs::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .ledger-container .ledger-nav-tab {
+    min-height: 40px;
+    padding: 8px 14px;
+  }
+
+  .dues-today-del,
+  .dues-today-edit,
+  .dues-action-btn,
+  .dues-date-step-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+
+  .btn-card-action,
+  .btn-card-delete,
+  .dues-log-chip,
+  .dues-log-tag-chip {
+    min-height: 34px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ledger-modal-close-btn {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Prevent iOS Safari auto-zoom across all Ledger inputs */
+  .ledger-container input,
+  .ledger-container select,
+  .ledger-container textarea,
+  .ledger-modal-overlay input,
+  .ledger-modal-overlay select,
+  .ledger-modal-overlay textarea,
+  .ledger-modal-backdrop input,
+  .ledger-modal-backdrop select,
+  .ledger-modal-backdrop textarea,
+  .ledger-field input,
+  .ledger-field select,
+  .ledger-field textarea {
+    font-size: 16px !important;
+  }
+
+  .dues-cat-cards-grid,
+  .dues-top-expenses-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  }
+
+  .dues-date-jump-group,
+  .dues-deepdive-buttons {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .ticker-oracle-label-full,
+  .ticker-pin-label {
+    display: none;
+  }
+
+  .ticker-oracle-label-short {
+    display: inline;
+  }
+
+  /* Prevent 31 daily expense bars from crushing to 0px width */
+  .dues-month-body {
+    padding: 14px 12px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dues-month-bars {
+    min-width: 420px;
+    gap: 3px;
+  }
+
+  /* Stack category comparison label/value cleanly above full-width bar */
+  .dues-comp-row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    align-items: center;
+  }
+
+  .dues-comp-label {
+    width: auto !important;
+    min-width: 0;
+  }
+
+  .dues-comp-val {
+    width: auto !important;
+    text-align: right;
+  }
+
+  .dues-comp-track {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+
+  .dues-subnav-tab {
+    min-width: 120px;
+  }
+
+  .ledger-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  /* Collapse 2-col inline grids inside Ledger modals on narrow phones */
+  .ledger-modal form div[style*="minmax(0, 1fr) minmax(0, 1fr)"],
+  .ledger-modal form div[style*="1fr 1fr"] {
+    grid-template-columns: 1fr !important;
+  }
+}

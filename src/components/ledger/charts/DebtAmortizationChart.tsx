@@ -161,13 +161,35 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
         </div>
 
       {/* SVG Chart */}
-      <div style={{ width: "100%", overflowX: "auto" }}>
+      <div style={{ width: "100%", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          style={{ width: "100%", height: "auto", minWidth: "520px", display: "block" }}
+          style={{ width: "100%", height: "auto", minWidth: "460px", display: "block" }}
           onMouseMove={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const svgX = ((e.clientX - rect.left) / rect.width) * width;
+            if (svgX >= padding.left && svgX <= width - padding.right) {
+              const relX = svgX - padding.left;
+              const targetMonth = Math.round((relX / chartW) * maxMonths);
+              setHoveredMonth(Math.min(maxMonths, Math.max(0, targetMonth)));
+            }
+          }}
+          onTouchStart={(e) => {
+            const touch = e.touches[0];
+            if (!touch) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const svgX = ((touch.clientX - rect.left) / rect.width) * width;
+            if (svgX >= padding.left && svgX <= width - padding.right) {
+              const relX = svgX - padding.left;
+              const targetMonth = Math.round((relX / chartW) * maxMonths);
+              setHoveredMonth(Math.min(maxMonths, Math.max(0, targetMonth)));
+            }
+          }}
+          onTouchMove={(e) => {
+            const touch = e.touches[0];
+            if (!touch) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const svgX = ((touch.clientX - rect.left) / rect.width) * width;
             if (svgX >= padding.left && svgX <= width - padding.right) {
               const relX = svgX - padding.left;
               const targetMonth = Math.round((relX / chartW) * maxMonths);

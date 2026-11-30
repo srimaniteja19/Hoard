@@ -6979,6 +6979,7 @@ code.md-slash-cmd:hover {
 
 /* ── Pinboard & Empty States ── */
 .scratch-page-root .pinboard-banner,
+.scratch-page-root .pinboard-hud__card,
 .scratch-page-root .pinboard-hud-card,
 .scratch-page-root .pinboard-docket__sidebar,
 .scratch-page-root .pinboard-empty,
@@ -6999,4 +7000,130 @@ code.md-slash-cmd:hover {
   background: var(--ink);
   color: var(--cream);
   box-shadow: none;
+}
+
+/* ── Mobile, Tablet & Coarse-Pointer Responsiveness for Editorial Scratch ── */
+.note__acts,
+.note-modal-acts {
+  flex-wrap: wrap;
+}
+
+.note-modal-window {
+  height: min(90vh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px));
+}
+
+@media (hover: none), (pointer: coarse) {
+  .scratch-page-root .scrap__quick-acts {
+    opacity: 0.95;
+  }
+
+  .scratch-page-root .scrap__quick-btn {
+    min-height: 32px;
+    padding: 5px 10px;
+  }
+
+  .scratch-page-root .scrap__p button {
+    min-height: 38px;
+  }
+
+  .scratch-page-root .views button {
+    min-height: 38px;
+  }
+
+  .note-modal-directives button,
+  .pchip.img-picker,
+  .cb-copy-btn,
+  .md-figure__zoom {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+@media (max-width: 860px) {
+  /* Collapse Note Studio split pane vertically on tablets/phones instead of two crushed strips */
+  .note-modal-body .note__body.split {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: minmax(200px, 1fr) minmax(180px, 1fr);
+    overflow-y: auto;
+  }
+
+  .note-modal-body .note__body .ed {
+    border-right: none;
+    border-bottom: 1.5px solid var(--ink);
+  }
+
+  .note-modal-body .note__body .ed textarea,
+  .note-modal-body .note__body .pv {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Prevent iOS Safari auto-zoom on Scratch inputs/textareas */
+  .scratch-page-root input,
+  .scratch-page-root select,
+  .scratch-page-root textarea,
+  .note-modal-window input,
+  .note-modal-window select,
+  .note-modal-window textarea,
+  .note-modal-body .note__body .ed textarea,
+  .note__body .ed textarea,
+  .scratch-search-input,
+  .slab__bar .cap2 {
+    font-size: 16px !important;
+  }
+
+  .pinboard-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  }
+
+  /* Collapse Ink Studio tool tray inside modal on mobile */
+  .note-modal-body .studio {
+    grid-template-columns: 1fr;
+  }
+
+  .note-modal-body .board canvas {
+    min-height: 320px;
+  }
+
+  /* Keep Note Studio modal header compact on phones when virtual keyboard opens */
+  .note-modal-directives {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .note-modal-directives::-webkit-scrollbar {
+    display: none;
+  }
+
+  .note-modal-directives button {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  /* Allow 5 card footer actions to wrap cleanly into 2 balanced rows on narrow phones */
+  .scratch-page-root .scrap__p {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .scratch-page-root .scrap__p button {
+    flex: 1 1 30%;
+  }
+
+  .scratch-page-root .views {
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .scratch-page-root .views::-webkit-scrollbar {
+    display: none;
+  }
 }

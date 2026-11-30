@@ -755,7 +755,7 @@ export const TilComposer: React.FC<TilComposerProps> = ({ onCommit, onCommitBatc
                   onKeyDown={handleKeyDown}
                 />
               </div>
-              <div className="f" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div className="f" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: "12px" }}>
                 <div>
                   <label>WHO SAID IT</label>
                   <input

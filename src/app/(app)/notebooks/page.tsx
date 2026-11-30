@@ -2322,11 +2322,11 @@ export default function NotebooksPage() {
             {showAppearanceMenu && (
               <div
                 style={{
-                  position: "absolute",
-                  top: "calc(100% + 6px)",
-                  right: 0,
+                  position: isMobile ? "fixed" : "absolute",
+                  top: isMobile ? "calc(env(safe-area-inset-top, 0px) + 96px)" : "calc(100% + 6px)",
+                  right: isMobile ? "12px" : 0,
                   zIndex: 300,
-                  width: "240px",
+                  width: "min(240px, calc(100vw - 24px))",
                   background: tokens.popoverBg,
                   color: tokens.textPrimary,
                   border: `2px solid ${tokens.borderPrimary}`,
@@ -2465,11 +2465,11 @@ export default function NotebooksPage() {
             {showHelpMenu && (
               <div
                 style={{
-                  position: "absolute",
-                  top: "calc(100% + 6px)",
-                  right: 0,
+                  position: isMobile ? "fixed" : "absolute",
+                  top: isMobile ? "calc(env(safe-area-inset-top, 0px) + 96px)" : "calc(100% + 6px)",
+                  right: isMobile ? "12px" : 0,
                   zIndex: 300,
-                  width: "280px",
+                  width: "min(280px, calc(100vw - 24px))",
                   background: tokens.popoverBg,
                   color: tokens.textPrimary,
                   border: `2px solid ${tokens.borderPrimary}`,
@@ -2994,8 +2994,8 @@ export default function NotebooksPage() {
               className="no-print nb-touch-target"
               style={{
                 position: "fixed",
-                top: "18px",
-                right: "24px",
+                top: "max(18px, calc(env(safe-area-inset-top, 0px) + 10px))",
+                right: "max(16px, env(safe-area-inset-right, 0px))",
                 zIndex: 99999,
                 background: tokens.popoverBg,
                 color: tokens.textPrimary,
@@ -3065,6 +3065,8 @@ export default function NotebooksPage() {
                       bottom: 0,
                       left: 0,
                       width: "min(300px, 85vw)",
+                      paddingTop: "env(safe-area-inset-top, 0px)",
+                      paddingBottom: "env(safe-area-inset-bottom, 0px)",
                       // Matches the app-wide mobile drawer convention (.side,
                       // z-index: 120) so this drawer draws above the
                       // persistent .app-header (z-index: 100) instead of

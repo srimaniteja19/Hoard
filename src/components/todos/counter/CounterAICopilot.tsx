@@ -520,16 +520,17 @@ export const CounterAICopilot: React.FC<CounterAICopilotProps> = ({
             ))}
           </div>
 
-          <div style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "16px" }}>
             <input
               type="text"
               value={tweakPrompt}
               onChange={(e) => setTweakPrompt(e.target.value)}
               placeholder="Or write custom instructions (e.g. allergic to tomatoes, prefer lentils)..."
               style={{
-                flex: 1,
+                flex: "1 1 200px",
+                minWidth: 0,
                 fontFamily: "var(--sans, system-ui, sans-serif)",
-                fontSize: "14px",
+                fontSize: "16px",
                 fontWeight: 600,
                 padding: "10px 12px",
                 border: "2.5px solid #111111",
@@ -662,16 +663,17 @@ export const CounterAICopilot: React.FC<CounterAICopilotProps> = ({
             Describe what you ate in plain English. The AI breaks it down into component foods with accurate calories, protein, carbs, and fat.
           </p>
 
-          <div style={{ display: "flex", gap: "10px", marginBottom: "16px" }}>
+          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "16px" }}>
             <input
               type="text"
               value={logInput}
               onChange={(e) => setLogInput(e.target.value)}
               placeholder="e.g. 2 fried eggs in butter, 1 cup white rice with tomato dal, black coffee..."
               style={{
-                flex: 1,
+                flex: "1 1 200px",
+                minWidth: 0,
                 fontFamily: "var(--sans, system-ui, sans-serif)",
-                fontSize: "14px",
+                fontSize: "16px",
                 fontWeight: 600,
                 padding: "10px 12px",
                 border: "2.5px solid #111111",

@@ -119,10 +119,10 @@ export const TodoCounterView: React.FC<TodoCounterViewProps> = ({ onAddTodo }) =
       {/* ── HERO HEADER (NEO-BRUTALIST YELLOW) ── */}
       <header
         style={{
-          border: "4px solid #111111",
+          border: "3px solid #111111",
           background: "#FFE600",
-          boxShadow: "9px 9px 0 #111111",
-          padding: "26px 30px",
+          boxShadow: "5px 5px 0 #111111",
+          padding: "clamp(16px, 4vw, 26px) clamp(16px, 4vw, 30px)",
           marginBottom: "24px",
           position: "relative",
         }}
@@ -141,7 +141,7 @@ export const TodoCounterView: React.FC<TodoCounterViewProps> = ({ onAddTodo }) =
         </div>
         <h1
           style={{
-            fontSize: "40px",
+            fontSize: "clamp(28px, 6vw, 40px)",
             fontWeight: 800,
             margin: "0 0 10px",
             lineHeight: 1.05,

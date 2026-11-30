@@ -327,13 +327,13 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                 value={bookmark.coll}
                 onChange={(e) => onChangeCollection(bookmark.id, e.target.value)}
                 aria-label="Collection folder"
+                className="insp-coll-select"
                 style={{
                   width: "100%",
                   border: "2px solid var(--ink)",
                   background: "var(--paper)",
-                  padding: "7px 8px",
+                  padding: "8px 10px",
                   fontFamily: "var(--mono)",
-                  fontSize: "11.5px",
                   fontWeight: 700,
                   outline: "none",
                   cursor: "pointer",

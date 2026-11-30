@@ -230,17 +230,26 @@ export function TilWallView() {
       pinchRef.current = { startDistance: getTouchDistance(e.touches), startZoom: zoomRef.current };
     }
   };
-  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length === 2 && pinchRef.current) {
-      e.preventDefault();
-      const distance = getTouchDistance(e.touches);
-      const scale = distance / pinchRef.current.startDistance;
-      scheduleZoomUpdate(clampWallZoom(pinchRef.current.startZoom * scale));
-    }
-  };
   const handleTouchEnd = () => {
     pinchRef.current = null;
   };
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onNativeTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinchRef.current) {
+        if (e.cancelable) e.preventDefault();
+        const a = e.touches[0];
+        const b = e.touches[1];
+        const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        const scale = distance / pinchRef.current.startDistance;
+        scheduleZoomUpdate(clampWallZoom(pinchRef.current.startZoom * scale));
+      }
+    };
+    el.addEventListener("touchmove", onNativeTouchMove, { passive: false });
+    return () => el.removeEventListener("touchmove", onNativeTouchMove);
+  }, [scheduleZoomUpdate, loading]);
 
   const tileTransition = reducedMotion ? "none" : "transform 120ms, box-shadow 120ms";
 
@@ -523,7 +532,6 @@ export function TilWallView() {
             ref={containerRef}
             onScroll={virtualize ? handleScroll : undefined}
             onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
             className="til-wall-viewport"
             style={{

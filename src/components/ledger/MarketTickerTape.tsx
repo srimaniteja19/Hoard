@@ -166,32 +166,33 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
 
   return (
     <div
-      onClick={() => {
-        playSound.click();
-        onOpenOracle();
-      }}
+      className="ledger-ticker-tape"
       style={{
         background: "#121110",
         color: "#F5F2EB",
         border: "1px solid color-mix(in srgb, var(--border-ink, #222222) 28%, transparent)",
         borderRadius: "10px",
-        padding: "8px 14px",
+        padding: "8px 12px",
         display: "flex",
         alignItems: "center",
-        gap: "14px",
+        gap: "10px",
         width: "100%",
         maxWidth: "100%",
         minWidth: 0,
         boxSizing: "border-box",
         overflow: "hidden",
-        cursor: "pointer",
         position: "relative",
         transition: "border-color 0.15s ease",
       }}
-      title="Click to launch Real-Time Live Market Oracle (Crypto · Metals · Funds)"
     >
       {/* Live Pulsating Badge */}
-      <div
+      <button
+        type="button"
+        onClick={() => {
+          playSound.click();
+          onOpenOracle();
+        }}
+        title="Launch Real-Time Live Market Oracle (Crypto · Metals · Funds)"
         style={{
           display: "flex",
           alignItems: "center",
@@ -201,9 +202,12 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
           fontWeight: 900,
           background: "#FFE600",
           color: "#0A0A0A",
-          padding: "3px 8px",
-          borderRadius: "2px",
+          border: "0",
+          cursor: "pointer",
+          padding: "5px 8px",
+          borderRadius: "3px",
           whiteSpace: "nowrap",
+          flexShrink: 0,
           zIndex: 2,
         }}
       >
@@ -217,8 +221,9 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
             boxShadow: "0 0 6px #22C55E",
           }}
         />
-        BULLETIN ORACLE
-      </div>
+        <span className="ticker-oracle-label-full">BULLETIN ORACLE</span>
+        <span className="ticker-oracle-label-short">ORACLE</span>
+      </button>
 
       {/* Marquee Ticker Container */}
       <div
@@ -263,21 +268,32 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
       </div>
 
       {/* Right Indicator */}
-      <div
+      <button
+        type="button"
+        onClick={() => {
+          playSound.click();
+          onOpenOracle();
+        }}
         style={{
           fontFamily: "var(--mono)",
           fontSize: "9.5px",
           fontWeight: 800,
           color: "#FFE600",
+          background: "transparent",
+          border: "0",
+          padding: "4px 2px",
+          cursor: "pointer",
           display: "flex",
           alignItems: "center",
           gap: "4px",
           whiteSpace: "nowrap",
+          flexShrink: 0,
           zIndex: 2,
         }}
       >
-        <span>SEARCH &amp; PIN ↗</span>
-      </div>
+        <span className="ticker-pin-label">SEARCH &amp; PIN </span>
+        <span>↗</span>
+      </button>
     </div>
   );
 };

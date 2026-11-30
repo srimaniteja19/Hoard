@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  ArrowLeft,
   ArrowRight,
   Clapperboard,
   Film,
@@ -151,22 +152,43 @@ export function KanbanBoard({
                         ~{Math.round(seconds)}s · {p.script.length} scenes
                       </span>
 
-                      {st !== "posted" ? (
-                        <button
-                          type="button"
-                          className="studio-btn studio-btn-quiet studio-btn-sm"
-                          title="Advance stage"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const idx = STUDIO_STATUSES.indexOf(st);
-                            if (idx < STUDIO_STATUSES.length - 1) {
-                              onMovePiece(p.id, STUDIO_STATUSES[idx + 1]);
-                            }
-                          }}
-                        >
-                          <ArrowRight size={13} aria-hidden="true" />
-                        </button>
-                      ) : null}
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                        {st !== STUDIO_STATUSES[0] ? (
+                          <button
+                            type="button"
+                            className="studio-btn studio-btn-quiet studio-btn-sm"
+                            title="Move to previous stage"
+                            aria-label="Move to previous stage"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const idx = STUDIO_STATUSES.indexOf(st);
+                              if (idx > 0) {
+                                onMovePiece(p.id, STUDIO_STATUSES[idx - 1]);
+                              }
+                            }}
+                          >
+                            <ArrowLeft size={13} aria-hidden="true" />
+                          </button>
+                        ) : null}
+
+                        {st !== "posted" ? (
+                          <button
+                            type="button"
+                            className="studio-btn studio-btn-quiet studio-btn-sm"
+                            title="Advance stage"
+                            aria-label="Advance stage"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const idx = STUDIO_STATUSES.indexOf(st);
+                              if (idx < STUDIO_STATUSES.length - 1) {
+                                onMovePiece(p.id, STUDIO_STATUSES[idx + 1]);
+                              }
+                            }}
+                          >
+                            <ArrowRight size={13} aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
                     </div>
                   </article>
                 );

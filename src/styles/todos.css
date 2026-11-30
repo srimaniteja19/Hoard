@@ -2717,6 +2717,7 @@
 
 /* ── Playbook Shelf, Editor, Ledger & Speed Run HUD ── */
 .todos-wrap .play,
+.todos-wrap .blank,
 .todos-wrap .editor,
 .todos-wrap .learn,
 .todos-wrap .ledger,
@@ -2724,4 +2725,114 @@
   border: 1px solid var(--td-border-strong);
   border-radius: 12px;
   box-shadow: var(--td-shadow);
+}
+
+/* ── Harmonize .todo-cal & .todo-week Selectors + Mobile Optimization ── */
+.todos-wrap .todo-cal {
+  border: 1px solid var(--td-border-strong);
+  border-radius: 12px;
+  box-shadow: var(--td-shadow);
+  background: var(--card);
+}
+
+.todos-wrap .todo-week {
+  gap: 6px;
+}
+
+.todos-wrap .todo-week button {
+  border: 1px solid var(--td-border-strong);
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+.speed-run-modal {
+  max-height: min(92vh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.speed-run-header {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .todos-wrap .filters button,
+  .todos-wrap .todo-archive-row button,
+  .todos-wrap .lanes button,
+  .todos-wrap .optbtn,
+  .todos-wrap .del,
+  .speed-run-close,
+  .speed-btn-nav {
+    min-height: 36px;
+  }
+
+  .todo-cal-nav button,
+  .todo-cal-today {
+    min-height: 34px;
+    padding: 4px 10px;
+  }
+}
+
+@media (max-width: 860px) {
+  /* Move Today's tasks above full month calendar when stacked on mobile/tablet */
+  .todos-wrap .todos-grid > aside {
+    order: 2;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Prevent iOS Safari auto-zoom on focus across all Todos & Counter inputs */
+  .todos-wrap input,
+  .todos-wrap select,
+  .todos-wrap textarea,
+  .todos-wrap .cap input,
+  .todos-wrap .filters .fit select,
+  .todos-wrap .todo-archive-body input[type="search"],
+  .todo-slip-edit input,
+  .todo-slip-prompt input,
+  .todo-sub-add,
+  .todo-slip-rail input,
+  .todo-ritual-rail input {
+    font-size: 16px !important;
+  }
+
+  .shelf3 {
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  }
+
+  .todo-week {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .todos-wrap .cap .tag {
+    display: none;
+  }
+
+  .todos-wrap .cap .submit-btn {
+    padding: 0 12px;
+    font-size: 11px;
+  }
+
+  .todo-slip-rail {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .todo-ritual-loop {
+    gap: 3px;
+    padding: 6px;
+  }
+
+  .todo-ritual-bead {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (max-width: 400px) {
+  .todo-week {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

@@ -111,7 +111,11 @@ export const Channel100AddFavoriteModal: React.FC<Channel100AddFavoriteModalProp
     setLbRating("★★★★★");
     setLbText("");
     setMode("search");
-    const timer = setTimeout(() => searchInputRef.current?.focus(), 50);
+    const timer = setTimeout(() => {
+      if (typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches) {
+        searchInputRef.current?.focus();
+      }
+    }, 50);
     const onEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -513,7 +517,6 @@ export const Channel100AddFavoriteModal: React.FC<Channel100AddFavoriteModalProp
                   placeholder="e.g. The greatest character transformation ever put on television."
                   value={pitch}
                   onChange={(e) => setPitch(e.target.value)}
-                  autoFocus
                 />
               </div>
 
@@ -627,7 +630,6 @@ export const Channel100AddFavoriteModal: React.FC<Channel100AddFavoriteModalProp
                     }}
                     required
                     autoComplete="off"
-                    autoFocus
                   />
                   {searchingCandidates && (
                     <Loader2

@@ -105,7 +105,7 @@ export const ThemePicker: React.FC = () => {
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent | MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
@@ -113,10 +113,10 @@ export const ThemePicker: React.FC = () => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") setIsOpen(false);
     };
-    window.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("pointerdown", handleClickOutside);
     window.addEventListener("keydown", handleEscape);
     return () => {
-      window.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("pointerdown", handleClickOutside);
       window.removeEventListener("keydown", handleEscape);
     };
   }, [isOpen]);
@@ -133,6 +133,7 @@ export const ThemePicker: React.FC = () => {
     <div ref={wrapRef} style={{ position: "relative", flexShrink: 0 }}>
       <button
         type="button"
+        className="theme-picker-trigger"
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
@@ -144,7 +145,7 @@ export const ThemePicker: React.FC = () => {
           border: "var(--bd)",
           background: "var(--paper)",
           color: "var(--ink)",
-          height: "36px",
+          minHeight: "36px",
           boxSizing: "border-box",
           padding: "0 10px",
           cursor: "pointer",
@@ -177,6 +178,7 @@ export const ThemePicker: React.FC = () => {
       {isOpen && (
         <div
           role="listbox"
+          className="theme-picker-panel"
           aria-label="Choose interface theme"
           style={{
             position: "absolute",
@@ -186,7 +188,7 @@ export const ThemePicker: React.FC = () => {
             background: "var(--paper)",
             border: "var(--bd)",
             boxShadow: "var(--sh)",
-            width: "256px",
+            width: "min(256px, calc(100vw - 24px))",
             display: "flex",
             flexDirection: "column",
             gap: "4px",

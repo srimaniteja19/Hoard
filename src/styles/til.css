@@ -2911,9 +2911,19 @@
     border-bottom: 1.5px solid var(--ink);
   }
   .til-search-telemetry {
-    display: none;
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 6px;
+    border-top: 1px dashed color-mix(in oklab, var(--ink) 20%, transparent);
   }
-  .til-index-row__tags {
+  .til-date-sidebar__inner {
+    max-height: 180px;
+  }
+  .til-index-row__tags,
+  .til-index-row__indicators,
+  .til-index-row__hash {
     display: none;
   }
 }
@@ -4910,12 +4920,92 @@
     border-right: none;
     border-bottom: 2px solid var(--ink);
   }
-  .til-codex-index-scroll {
-    max-height: 280px;
+  .til-codex-index-scroll,
+  .til-recall-queue-list {
+    max-height: 220px;
   }
   .til-press-columns {
     column-count: 1;
     column-rule: none;
+  }
+}
+
+/* ── TIL Mobile & Coarse-Pointer Adaptation ── */
+@media (hover: none), (pointer: coarse) {
+  .til-search-kbd-hint {
+    display: none;
+  }
+
+  .til-date-nav-isolate,
+  .til-plate__hud {
+    opacity: 1;
+  }
+
+  .til-view-tab,
+  .til-category-btn,
+  .til-density-btn,
+  .til-fold-days-btn,
+  .til-topics-toggle-btn,
+  .til-horizon-btn {
+    min-height: 38px;
+  }
+
+  .comp__img-thumb-del {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+@media (max-width: 860px) and (min-width: 461px) {
+  .kinds {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  /* Prevent iOS Safari auto-zoom across TIL inputs */
+  .til-page input,
+  .til-page select,
+  .til-page textarea,
+  .f input,
+  .f textarea,
+  .f.mono textarea,
+  .comp__tag-input,
+  .til-search-text-input,
+  .til-codex-search-input,
+  .til-codex-entry-search-input {
+    font-size: 16px !important;
+  }
+
+  .til-tabs-group {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .til-tabs-group::-webkit-scrollbar {
+    display: none;
+  }
+
+  .til-image-lightbox {
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+}
+
+@media (max-width: 460px) {
+  .kinds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .til-gallery--diptych {
+    grid-template-columns: 1fr;
+  }
+
+  .til-recall-score-grid {
+    flex-wrap: wrap;
+  }
+
+  .til-press-month-badge {
+    min-width: 120px;
   }
 }
 

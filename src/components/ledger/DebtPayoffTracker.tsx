@@ -721,7 +721,7 @@ export const DebtPayoffTracker: React.FC<DebtPayoffTrackerProps> = ({
         </div>
 
         {/* ── INTERACTIVE WHAT-IF SLIDERS ── */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "16px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(280px, 100%), 1fr))", gap: "16px" }}>
           {/* 1. Monthly Extra Surplus Payment: Direct Input & Scalable Slider */}
           <div
             style={{

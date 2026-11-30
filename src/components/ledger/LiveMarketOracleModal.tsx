@@ -317,10 +317,11 @@ export const LiveMarketOracleModal: React.FC<LiveMarketOracleModalProps> = ({
           }}
         >
           {/* Real-Time Search Bar */}
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", position: "relative" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap", position: "relative" }}>
             <div
               style={{
-                flex: 1,
+                flex: "1 1 220px",
+                minWidth: 0,
                 position: "relative",
                 display: "flex",
                 alignItems: "center",

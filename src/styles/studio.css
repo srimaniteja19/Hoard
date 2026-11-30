@@ -3192,8 +3192,9 @@
   overflow-x: auto;
 }
 
-.studio-omni-filter-btn {
-  padding: 3px 8px;
+.studio-omni-filter-btn,
+.studio-omni-filter-chip {
+  padding: 4px 9px;
   font-size: 11px;
   font-family: var(--mono, ui-monospace, monospace);
   font-weight: 700;
@@ -3203,14 +3204,19 @@
   border-radius: 3px;
   cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   transition: all 0.1s ease;
 }
 
-.studio-omni-filter-btn:hover {
+.studio-omni-filter-btn:hover,
+.studio-omni-filter-chip:hover {
   background: color-mix(in srgb, var(--ink) 8%, var(--paper));
 }
 
-.studio-omni-filter-btn.is-active {
+.studio-omni-filter-btn.is-active,
+.studio-omni-filter-chip.is-active {
   background: var(--ink);
   color: var(--paper);
   box-shadow: 1px 1px 0 var(--ink);
@@ -3585,10 +3591,66 @@
   .studio-ed-bar-right {
     width: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
+/* ── Studio Mobile & Coarse-Pointer Responsiveness ── */
+.studio-top-acts,
+.studio-idea {
+  flex-wrap: wrap;
+}
+
+.studio-scrim {
+  z-index: 220;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  overscroll-behavior: contain;
+}
+
+.studio-modal {
+  max-height: min(92vh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px));
+}
+
+@media (hover: none), (pointer: coarse) {
+  .studio-omni-kbd,
+  .studio-omni-footer {
+    display: none;
+  }
+
+  .studio-tab,
+  .studio-btn-quiet,
+  .studio-btn-sm,
+  .studio-omni-trigger-btn,
+  .studio-omni-filter-btn,
+  .studio-omni-filter-chip {
+    min-height: 38px;
+  }
+
+  .studio-embed-icon-btn,
+  .studio-roadmap-nav-btn {
+    min-width: 34px;
+    min-height: 34px;
   }
 }
 
 @media (max-width: 768px) {
+  /* Prevent iOS Safari auto-zoom across Studio inputs */
+  .studio-root input,
+  .studio-root select,
+  .studio-root textarea,
+  .studio-scrim input,
+  .studio-scrim select,
+  .studio-scrim textarea,
+  .studio-omni-backdrop input,
+  .studio-input,
+  .studio-textarea,
+  .studio-scene-text,
+  .studio-paste-box,
+  .studio-omni-input {
+    font-size: 16px !important;
+  }
+
   .studio-paste-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -3599,12 +3661,44 @@
     width: 100px;
     height: 160px;
   }
+  /* Clamp wide/expanded YouTube & Instagram embeds within phone viewport */
+  .studio-cover-frame.is-embed.ratio-wide,
+  .studio-cover-frame.is-embed.ratio-wide.is-expanded,
+  .studio-cover-frame.is-embed.is-instagram,
+  .studio-cover-frame.is-embed.is-instagram.is-expanded {
+    width: 100%;
+    max-width: 100%;
+  }
+  /* Collapse Cover Generator Modal 2-col layout */
+  .studio-cover-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .studio-cover-preview-col {
+    display: flex;
+    justify-content: center;
+  }
+  .studio-cover-preview-card {
+    max-width: 100%;
+  }
+  .studio-kanban-col {
+    min-height: 220px;
+  }
   .studio-src-form {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 560px) {
+  .studio-modal {
+    padding: 16px;
+  }
+  .studio-idea {
+    gap: 8px;
+  }
+  .studio-idea-t {
+    flex: 1 1 100%;
+  }
   .studio-parts li {
     grid-template-columns: 32px minmax(0, 1fr);
   }
