@@ -51,6 +51,7 @@ const NAV_GROUPS: NavGroup[] = [
     links: [
       { href: "/ledger", label: "Ledger", match: (path) => path.startsWith("/ledger") },
       { href: "/studio", label: "Studio", match: (path) => path.startsWith("/studio") },
+      { href: "/strong", label: "Strong", match: (path) => path.startsWith("/strong") },
       {
         href: "/channel100",
         label: "CH·100",

@@ -20,6 +20,11 @@ import { sql } from "drizzle-orm";
 import { KindType } from "@/types";
 import type { AskSaveCitation } from "@/lib/library/askSave";
 import type { AskStoredMessage } from "@/lib/library/askThread";
+import type {
+  StrongCustomRoutine,
+  StrongExerciseLogValue,
+  StrongHabitsMap,
+} from "@/lib/strong/types";
 
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
 
@@ -1515,3 +1520,65 @@ export const studioIdeas = pgTable(
 );
 
 export type StudioIdeaRow = typeof studioIdeas.$inferSelect;
+
+/* ── Strong: 8-Week Home Strength Plan & Logbook ── */
+
+export const strongProfiles = pgTable("strong_profiles", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  startDate: varchar("start_date", { length: 10 }).notNull(),
+  savedMoves: jsonb("saved_moves")
+    .$type<string[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  customRoutines: jsonb("custom_routines")
+    .$type<StrongCustomRoutine[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  weightKg: real("weight_kg").notNull().default(74),
+  heightCm: real("height_cm").notNull().default(173),
+  dumbbellKg: real("dumbbell_kg").notNull().default(5),
+  kettlebellKg: varchar("kettlebell_kg", { length: 16 }).notNull().default("4–6"),
+  defaultRestSec: integer("default_rest_sec").notNull().default(60),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export type StrongProfileRow = typeof strongProfiles.$inferSelect;
+
+export const strongLogs = pgTable(
+  "strong_logs",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: varchar("date", { length: 10 }).notNull(),
+    type: varchar("type", { length: 4 }).notNull().default("A"),
+    exercises: jsonb("exercises")
+      .$type<Record<string, StrongExerciseLogValue>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    plankSec: integer("plank_sec").notNull().default(0),
+    steps: integer("steps").notNull().default(0),
+    feel: varchar("feel", { length: 16 }).notNull().default("moderate"),
+    note: text("note").notNull().default(""),
+    habits: jsonb("habits")
+      .$type<StrongHabitsMap>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    bonusMoves: jsonb("bonus_moves")
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    durationSec: integer("duration_sec"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("strong_logs_user_date_idx").on(table.userId, table.date),
+  ]
+);
+
+export type StrongLogRow = typeof strongLogs.$inferSelect;
+

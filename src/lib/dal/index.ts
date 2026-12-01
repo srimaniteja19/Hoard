@@ -4,6 +4,7 @@ import { cleanTitle } from "@/lib/cleanTitle";
 import { bookmarks as bookmarksTable, collections as collectionsTable } from "@/db/schema";
 import { eq, and, isNull } from "drizzle-orm";
 import { Bookmark, Collection } from "@/types";
+import { getUserStrongStore } from "@/lib/dal/strong";
 
 // Centralized Data-Access Layer (DAL) enforcing strict userId isolation on every query.
 
@@ -162,8 +163,11 @@ export async function softDeleteInDb(userId: string, bookmarkId: number) {
 }
 
 export async function exportUserData(userId: string) {
-  const bookmarksList = await fetchUserBookmarks(userId);
-  const collectionsList = await fetchUserCollections(userId);
+  const [bookmarksList, collectionsList, strongStore] = await Promise.all([
+    fetchUserBookmarks(userId),
+    fetchUserCollections(userId),
+    getUserStrongStore(userId).catch(() => null),
+  ]);
 
   return {
     app: "HOARD",
@@ -172,5 +176,6 @@ export async function exportUserData(userId: string) {
     userId,
     collections: collectionsList,
     bookmarks: bookmarksList,
+    strong: strongStore,
   };
 }
