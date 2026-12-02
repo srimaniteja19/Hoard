@@ -507,6 +507,49 @@
   white-space: nowrap;
 }
 
+/* Primary Save Link CTA in Workbench Header (Mobile/Tablet + Collapsed Desktop Rail) */
+.app-container .lib-save-btn {
+  border: 2px solid var(--border-ink, var(--ink));
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 2px 2px 0 var(--shadow-ink, var(--ink));
+  min-height: 36px;
+  padding: 0 12px;
+  font-family: var(--mono);
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: transform 0.1s ease, background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.app-container .lib-save-btn:hover,
+.app-container .lib-save-btn:focus-visible {
+  background: var(--yel);
+  color: #000;
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--shadow-ink, var(--ink));
+  outline: none;
+}
+
+.app-container .lib-save-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 var(--shadow-ink, var(--ink));
+}
+
+@media (min-width: 1024px) {
+  /* Hide header duplicate when left sidebar rail is already expanded on desktop */
+  .app-container:not(.sidebar-collapsed) .lib-save-btn {
+    display: none;
+  }
+}
+
 /* Right Controls in Command Row: Sort Select + View Icons */
 .app-container .lib-controls-group {
   display: flex;
@@ -1492,8 +1535,9 @@
   .app-container .vault-btn,
   .app-container .lib-kind-pill,
   .app-container .side-save-btn,
+  .app-container .lib-save-btn,
   .app-container .side-session-btn {
-    min-height: 38px;
+    min-height: 40px;
   }
 }
 
@@ -1542,12 +1586,17 @@
 @media (max-width: 680px) {
   .app-container .lib-omnibox {
     min-width: 0;
-    flex: 1 1 100%;
+    flex: 1 1 150px;
     min-height: 42px;
   }
 
+  .app-container .lib-save-btn {
+    min-height: 42px;
+    padding: 0 11px;
+  }
+
   .app-container .lib-omnibox input {
-    min-width: 80px;
+    min-width: 72px;
   }
 
   .app-container .lib-controls-group {

@@ -22,6 +22,7 @@ import {
   Folder,
   Tag,
   Zap,
+  Plus,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -76,6 +77,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   setSort,
   onOpenCaptureWithUrl,
   searchInputRef,
+  onOpenCapture,
   bookmarks = [],
   filteredCount,
   collections = [],
@@ -298,6 +300,18 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             /
           </span>
         </div>
+
+        {onOpenCapture && (
+          <button
+            type="button"
+            className="lib-save-btn"
+            onClick={onOpenCapture}
+            title="Save a link to your library (⌘N)"
+          >
+            <Plus size={14} strokeWidth={2.8} aria-hidden="true" />
+            <span>SAVE LINK</span>
+          </button>
+        )}
 
         <div className="lib-controls-group">
           {/* Compact Sort Select */}
