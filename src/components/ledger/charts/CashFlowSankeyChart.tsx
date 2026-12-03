@@ -5,12 +5,13 @@ import { CashFlowSummary } from "@/lib/ledger/types";
 import { formatCurrency } from "@/lib/ledger/formatters";
 import { playSound } from "@/lib/sound";
 
-type NavTabTarget = "SUBSCRIPTIONS" | "DEBTS" | "INVESTMENTS" | "CASHFLOW";
+type NavTabTarget = "SUBSCRIPTIONS" | "DEBTS" | "INVESTMENTS" | "CASHFLOW" | "DAILY";
 
 interface CashFlowSankeyChartProps {
   cashFlow: CashFlowSummary;
   currency?: string;
   investmentCurrency?: string;
+  dailySpendUsd?: number;
   onNavigateTab?: (tab: NavTabTarget) => void;
 }
 
@@ -27,13 +28,15 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
   cashFlow,
   currency = "USD",
   investmentCurrency = "INR",
+  dailySpendUsd = 0,
   onNavigateTab,
 }) => {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   const sipUsd = Math.max(0, cashFlow.monthlyRecurringInvestmentsUsd ?? 0);
-  const surplusPositive = Math.max(0, cashFlow.monthlyNetSurplus);
-  const deficitAmount = cashFlow.monthlyNetSurplus < 0 ? Math.abs(cashFlow.monthlyNetSurplus) : 0;
+  const netSurplus = cashFlow.monthlyNetSurplus - dailySpendUsd;
+  const surplusPositive = Math.max(0, netSurplus);
+  const deficitAmount = netSurplus < 0 ? Math.abs(netSurplus) : 0;
 
   const nodes = useMemo<FlowNode[]>(() => {
     const items: FlowNode[] = [
@@ -70,6 +73,13 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
             : undefined,
       },
       {
+        id: "daily",
+        label: "Daily Spend",
+        value: Math.max(0, dailySpendUsd),
+        tone: "var(--yel)",
+        tabTarget: "DAILY",
+      },
+      {
         id: "surplus",
         label: "Free Surplus",
         value: surplusPositive,
@@ -85,6 +95,7 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
     cashFlow.monthlyRecurringInvestments,
     investmentCurrency,
     sipUsd,
+    dailySpendUsd,
     surplusPositive,
   ]);
 
@@ -102,17 +113,17 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
   }
 
   const W = 760;
-  const H = 264;
+  const H = 290;
   const padY = 20;
   const usableH = H - padY * 2;
-  const leftX = 16;
+  const leftX = 12;
   const leftW = 148;
   const ribbonStartX = leftX + leftW;
-  const rightBarX = W - 210;
+  const rightBarX = W - 224;
   const rightBarW = 12;
-  const labelStartX = rightBarX + rightBarW + 12;
+  const labelStartX = rightBarX + rightBarW + 18;
 
-  const nodeGap = nodes.length > 1 ? 10 : 0;
+  const nodeGap = nodes.length > 1 ? 12 : 0;
   const maxRibbonTotalH = Math.max(40, usableH - nodeGap * Math.max(0, nodes.length - 1));
   const totalSourceH = Math.max(36, maxRibbonTotalH);
   const sourceTopY = padY + (usableH - totalSourceH) / 2;
@@ -120,7 +131,7 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
   let curSourceY = sourceTopY;
   let curTargetY = padY + (usableH - (maxRibbonTotalH + nodeGap * Math.max(0, nodes.length - 1))) / 2;
 
-  const ribbons = nodes.map((node) => {
+  const rawRibbons = nodes.map((node) => {
     const share = node.value / totalFlow;
     const h = Math.max(10, share * maxRibbonTotalH);
     const sY0 = curSourceY;
@@ -149,9 +160,30 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
       tY0,
       tY1,
       midY: (tY0 + tY1) / 2,
+      labelY: (tY0 + tY1) / 2,
       h,
     };
   });
+
+  // Resolve vertical collisions among adjacent right-side labels
+  const minLabelStep = 34;
+  for (let i = 1; i < rawRibbons.length; i++) {
+    const prev = rawRibbons[i - 1];
+    const curr = rawRibbons[i];
+    if (curr.labelY - prev.labelY < minLabelStep) {
+      curr.labelY = prev.labelY + minLabelStep;
+    }
+  }
+  const bottomLimit = H - 14;
+  if (rawRibbons.length > 0 && rawRibbons[rawRibbons.length - 1].labelY > bottomLimit) {
+    rawRibbons[rawRibbons.length - 1].labelY = bottomLimit;
+    for (let i = rawRibbons.length - 2; i >= 0; i--) {
+      if (rawRibbons[i + 1].labelY - rawRibbons[i].labelY < minLabelStep) {
+        rawRibbons[i].labelY = rawRibbons[i + 1].labelY - minLabelStep;
+      }
+    }
+  }
+  const ribbons = rawRibbons;
 
   const activeNode = hoveredId ? ribbons.find((r) => r.id === hoveredId) : null;
 
@@ -177,9 +209,9 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
             y={sourceTopY}
             width={leftW}
             height={totalSourceH}
-            rx={5}
+            rx={0}
             fill="url(#sankeySourceGrad)"
-            stroke="var(--mint)"
+            stroke="var(--border-ink, var(--ink))"
             strokeWidth={1.75}
           />
           <rect
@@ -187,7 +219,7 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
             y={sourceTopY}
             width={6}
             height={totalSourceH}
-            rx={2}
+            rx={0}
             fill="var(--mint)"
           />
           <text
@@ -256,12 +288,21 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
                   y={r.tY0}
                   width={rightBarW}
                   height={r.h}
-                  rx={3}
+                  rx={0}
                   fill={r.tone}
                 />
+                {Math.abs(r.labelY - r.midY) > 1 && (
+                  <polyline
+                    points={`${rightBarX + rightBarW},${r.midY.toFixed(1)} ${(rightBarX + rightBarW + 8).toFixed(1)},${r.labelY.toFixed(1)} ${(labelStartX - 4).toFixed(1)},${r.labelY.toFixed(1)}`}
+                    fill="none"
+                    stroke="var(--border-ink, var(--ink))"
+                    strokeOpacity="0.45"
+                    strokeWidth="1.2"
+                  />
+                )}
                 <text
                   x={labelStartX}
-                  y={r.midY - (r.subLabel ? 4 : 2)}
+                  y={r.labelY - (r.subLabel ? 4 : 2)}
                   fontFamily="var(--body)"
                   fontSize="11.5"
                   fontWeight="700"
@@ -271,7 +312,7 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
                 </text>
                 <text
                   x={labelStartX}
-                  y={r.midY + 12}
+                  y={r.labelY + 12}
                   fontFamily="var(--mono)"
                   fontSize="11"
                   fontWeight="700"

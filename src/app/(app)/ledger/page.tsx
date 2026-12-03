@@ -3,16 +3,19 @@
 import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import {
   LucideIcon,
-  Landmark,
-  Sparkles,
-  Plus,
-  LayoutDashboard,
-  Repeat,
-  CreditCard,
-  TrendingUp,
-  Coins,
-  Receipt,
   ChevronDown,
+  Coins,
+  CreditCard,
+  Flame,
+  Landmark,
+  LayoutDashboard,
+  PieChart,
+  Plus,
+  Receipt,
+  Repeat,
+  SlidersHorizontal,
+  Sparkles,
+  TrendingUp,
   X,
   AlertCircle,
 } from "lucide-react";
@@ -56,6 +59,7 @@ import { calculateDebtPayoff } from "@/lib/ledger/debtPayoff";
 import { calculateDailyMetrics } from "@/lib/ledger/dailyExpenses";
 import { removeCyclePayment } from "@/lib/ledger/debtCycleTracker";
 import { playSound } from "@/lib/sound";
+import { formatCompactCurrency, formatSignedCurrency } from "@/lib/ledger/formatters";
 
 type LedgerTab = "OVERVIEW" | "DAILY" | "SUBSCRIPTIONS" | "INVESTMENTS" | "DEBTS" | "CASHFLOW" | "NETWORTH";
 const PINNED_STORAGE_KEY = "hoard_ledger_pinned_bulletin_items";
@@ -707,6 +711,95 @@ function LedgerContent() {
     },
   ];
 
+  const spineTabs = useMemo(() => {
+    const nw = overview?.metrics.netWorth;
+    const cf = overview?.metrics.cashFlow;
+    const dm = overview?.metrics.dailyMetrics;
+
+    const netWorthVal = nw?.netWorth ?? 0;
+    const totalAssetsVal = nw?.totalAssets ?? 0;
+    const totalDebtVal = nw?.totalLiabilities ?? 0;
+    const dailySpentVal = dm?.totalSpentThisMonth ?? 0;
+    const subsMonthlyVal = cf?.monthlySubscriptions ?? 0;
+    const invMonthlyUsd = cf?.monthlyRecurringInvestmentsUsd ?? 0;
+    const invMonthlyNative = cf?.monthlyRecurringInvestments ?? 0;
+    const cashInflowVal = cf?.monthlyGrossIncome ?? 0;
+    const netTakeHomeVal = cf?.monthlyNetTakeHome ?? 0;
+
+    const sheetScale = Math.max(Math.abs(netWorthVal), totalAssetsVal, totalDebtVal, 1);
+    const flowScale = Math.max(
+      cashInflowVal,
+      Math.abs(netTakeHomeVal),
+      dailySpentVal,
+      subsMonthlyVal,
+      invMonthlyUsd,
+      1
+    );
+
+    const clampPct = (val: number, max: number) =>
+      overview ? Math.max(12, Math.min(100, Math.round((Math.abs(val) / max) * 100))) : 24;
+
+    const specMap: Record<
+      LedgerTab,
+      { valueText: string; barPct: number; hue: string; heading: string }
+    > = {
+      OVERVIEW: {
+        valueText: overview ? formatCompactCurrency(netWorthVal, primaryCurrency) : "—",
+        barPct: overview ? 100 : 32,
+        hue: "var(--yel)",
+        heading: "Financial Ledger — Overview Folio",
+      },
+      DAILY: {
+        valueText: overview ? `${formatCompactCurrency(dailySpentVal, primaryCurrency)}/m` : "—",
+        barPct: clampPct(dailySpentVal, flowScale),
+        hue: "var(--orange)",
+        heading: "Daily Discretionary Ledger",
+      },
+      SUBSCRIPTIONS: {
+        valueText: overview ? `${formatCompactCurrency(subsMonthlyVal, primaryCurrency)}/m` : "—",
+        barPct: clampPct(subsMonthlyVal, flowScale),
+        hue: "var(--violet)",
+        heading: "Recurring Subscriptions",
+      },
+      INVESTMENTS: {
+        valueText: overview
+          ? `${formatCompactCurrency(invMonthlyNative, investmentCurrency)}/m`
+          : "—",
+        barPct: clampPct(invMonthlyUsd, flowScale),
+        hue: "var(--mint)",
+        heading: "Systematic Investments (SIP & DCA)",
+      },
+      DEBTS: {
+        valueText: overview ? formatCompactCurrency(totalDebtVal, primaryCurrency) : "—",
+        barPct: clampPct(totalDebtVal, sheetScale),
+        hue: "var(--pink)",
+        heading: "Debt Amortization Ledger",
+      },
+      CASHFLOW: {
+        valueText: overview ? `${formatSignedCurrency(netTakeHomeVal, 0, primaryCurrency)}/m` : "—",
+        barPct: clampPct(cashInflowVal, flowScale),
+        hue: "var(--cyan)",
+        heading: "Monthly Cash-Flow Statement",
+      },
+      NETWORTH: {
+        valueText: overview ? formatCompactCurrency(totalAssetsVal, primaryCurrency) : "—",
+        barPct: clampPct(totalAssetsVal, sheetScale),
+        hue: "var(--lime)",
+        heading: "Net Worth & Balance Sheet",
+      },
+    };
+
+    return tabs.map((tab) => ({
+      ...tab,
+      ...specMap[tab.id],
+    }));
+  }, [tabs, overview, primaryCurrency, investmentCurrency]);
+
+  const activeBookSpec = useMemo(
+    () => spineTabs.find((t) => t.id === activeTab) || spineTabs[0],
+    [spineTabs, activeTab]
+  );
+
   // Number key shortcuts (1-7) to switch sectors instantly
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -755,7 +848,7 @@ function LedgerContent() {
       case "NETWORTH":
         return "Add asset";
       default:
-        return "Add entry";
+        return "Log entry";
     }
   }, [activeTab]);
 
@@ -786,148 +879,16 @@ function LedgerContent() {
   };
 
   return (
-    <div className="ledger-container" data-active-sector={activeTab.toLowerCase()}>
-      {/* ── HEADER MASTHEAD ── */}
-      <header className="ledger-masthead">
-        <div className="ledger-title-group">
-          <div className="ledger-title-row">
-            <h2 className="ledger-page-title">Financial Ledger</h2>
-            <span className="ledger-tagline-badge">{totalRecords} entries</span>
-          </div>
-          <p className="ledger-subtitle">
-            Recurring commitments, debt payoff trajectory, daily cash flow, and net worth in one place.
-          </p>
+    <div className="lg-shell" data-active-sector={activeTab.toLowerCase()}>
+      {/* ── PROPORTIONAL 7-BOOK SPINE (DESKTOP RAIL / MOBILE STICKY RIBBON) ── */}
+      <aside className="lg-spine" aria-label="Ledger Books">
+        <div className="lg-spine__head">
+          <h2 className="lg-spine__brand">HOARD</h2>
+          <span className="lg-spine__count tabular-nums">{totalRecords} entries</span>
         </div>
 
-        <div className="ledger-actions">
-          <button
-            type="button"
-            className="btn-ledger btn-ledger-ai"
-            onClick={() => {
-              playSound.click();
-              setIsAuditModalOpen(true);
-            }}
-          >
-            <Sparkles size={14} aria-hidden="true" />
-            AI Audit
-          </button>
-
-          <div className="lg-quick-add-wrap" ref={quickAddRef}>
-            <button
-              type="button"
-              className="btn-ledger btn-ledger-primary"
-              aria-expanded={activeTab === "OVERVIEW" ? isQuickAddMenuOpen : undefined}
-              aria-haspopup={activeTab === "OVERVIEW" ? "menu" : undefined}
-              onClick={handlePrimaryAdd}
-            >
-              <Plus size={14} aria-hidden="true" />
-              <span>{primaryAddLabel}</span>
-              {activeTab === "OVERVIEW" && <ChevronDown size={13} aria-hidden="true" />}
-            </button>
-
-            {activeTab === "OVERVIEW" && isQuickAddMenuOpen && (
-              <div className="lg-quick-add-menu" role="menu">
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsQuickAddMenuOpen(false);
-                    setActiveTab("DAILY");
-                    setIsAddDailyExpenseOpen(true);
-                  }}
-                >
-                  <Receipt size={14} aria-hidden="true" />
-                  <span>Daily expense</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsQuickAddMenuOpen(false);
-                    setEditingSub(null);
-                    setIsAddSubOpen(true);
-                  }}
-                >
-                  <Repeat size={14} aria-hidden="true" />
-                  <span>Subscription</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsQuickAddMenuOpen(false);
-                    setEditingInvestment(null);
-                    setInvestmentPrefill(null);
-                    setIsAddInvestmentOpen(true);
-                  }}
-                >
-                  <Coins size={14} aria-hidden="true" />
-                  <span>Recurring investment</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsQuickAddMenuOpen(false);
-                    setEditingDebt(null);
-                    setIsAddDebtOpen(true);
-                  }}
-                >
-                  <CreditCard size={14} aria-hidden="true" />
-                  <span>Debt account</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsQuickAddMenuOpen(false);
-                    setEditingIncome(null);
-                    setIsAddIncomeOpen(true);
-                  }}
-                >
-                  <TrendingUp size={14} aria-hidden="true" />
-                  <span>Income stream</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setIsQuickAddMenuOpen(false);
-                    setEditingAsset(null);
-                    setAssetPrefill(null);
-                    setIsAddAssetOpen(true);
-                  }}
-                >
-                  <Landmark size={14} aria-hidden="true" />
-                  <span>Asset / holding</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {actionError && (
-        <div className="lg-inline-alert is-error" role="alert">
-          <div className="lg-inline-alert__msg">
-            <AlertCircle size={15} aria-hidden="true" />
-            <span>{actionError}</span>
-          </div>
-          <button
-            type="button"
-            className="lg-icon-btn"
-            onClick={() => setActionError(null)}
-            aria-label="Dismiss error"
-          >
-            <X size={14} />
-          </button>
-        </div>
-      )}
-
-      {/* ── SEGMENTED NAVIGATION TABS ── */}
-      <nav className="ledger-nav-deck" aria-label="Ledger Sections">
-        <div className="ledger-nav-tabs" role="tablist">
-          {tabs.map((tab) => {
+        <nav className="lg-spine__books" role="tablist" aria-label="Ledger Sections">
+          {spineTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -938,33 +899,239 @@ function LedgerContent() {
                 aria-selected={isActive}
                 aria-keyshortcuts={tab.shortcut}
                 data-tab={tab.colorKey}
-                className={`ledger-nav-tab ${isActive ? "active" : ""} tab-${tab.colorKey}`}
+                className={`lg-book-btn tab-${tab.colorKey} ${isActive ? "is-active active" : ""}`}
+                style={{ "--book-hue": tab.hue } as React.CSSProperties}
                 onClick={() => {
                   playSound.click();
                   setActiveTab(tab.id);
                 }}
-                title={`${tab.label} (Press ${tab.shortcut})`}
+                title={`${tab.label} (Shortcut ${tab.shortcut})`}
               >
-                <span className="tab-sector-dot" aria-hidden="true" />
-                <span className="tab-icon-box">
-                  <Icon size={13} aria-hidden="true" />
-                </span>
-                <span className="tab-label">
-                  <span className="label-full">{tab.label}</span>
-                  <span className="label-compact">{tab.shortLabel}</span>
-                </span>
-                {tab.count !== undefined && (
-                  <span className="tab-count-badge">
-                    {tab.count}
+                <div className="lg-book-btn__top">
+                  <span className="lg-book-btn__name">
+                    <Icon size={13} aria-hidden="true" />
+                    <span className="label-full">{tab.label}</span>
+                    <span className="label-compact">{tab.shortLabel}</span>
                   </span>
-                )}
+                  <span className="lg-book-btn__val tabular-nums">{tab.valueText}</span>
+                </div>
+                <div className="lg-book-btn__track" aria-hidden="true">
+                  <div
+                    className="lg-book-btn__fill"
+                    style={{ width: `${tab.barPct}%` }}
+                  />
+                </div>
               </button>
             );
           })}
-        </div>
-      </nav>
+        </nav>
 
-      {/* ── TAB CONTENT ── */}
+        <div className="lg-spine__tools" aria-label="Ledger Studio Utilities">
+          <button
+            type="button"
+            className="lg-spine-tool"
+            onClick={() => {
+              playSound.click();
+              setIsFireWarRoomOpen(true);
+            }}
+          >
+            <Flame size={13} aria-hidden="true" />
+            <span>FIRE War Room</span>
+          </button>
+          <button
+            type="button"
+            className="lg-spine-tool"
+            onClick={() => {
+              playSound.click();
+              setIsSurplusSweeperOpen(true);
+            }}
+          >
+            <PieChart size={13} aria-hidden="true" />
+            <span>Sweep Surplus</span>
+          </button>
+          <button
+            type="button"
+            className="lg-spine-tool"
+            onClick={() => {
+              playSound.click();
+              setIsReceiptOpen(true);
+            }}
+          >
+            <Receipt size={13} aria-hidden="true" />
+            <span>Statement Slip</span>
+          </button>
+        </div>
+
+        {/* Mobile Quick Utility Row (surfaces key tools in sticky header below 960px) */}
+        <div className="lg-mobile-tools-bar" aria-label="Studio shortcuts">
+          <button
+            type="button"
+            className="lg-mobile-tool-btn"
+            onClick={() => {
+              playSound.click();
+              setIsFireWarRoomOpen(true);
+            }}
+          >
+            <Flame size={12} aria-hidden="true" />
+            <span>FIRE Sim</span>
+          </button>
+          <button
+            type="button"
+            className="lg-mobile-tool-btn"
+            onClick={() => {
+              playSound.click();
+              setIsSurplusSweeperOpen(true);
+            }}
+          >
+            <PieChart size={12} aria-hidden="true" />
+            <span>Sweep</span>
+          </button>
+          <button
+            type="button"
+            className="lg-mobile-tool-btn"
+            onClick={() => {
+              playSound.click();
+              setIsReceiptOpen(true);
+            }}
+          >
+            <Receipt size={12} aria-hidden="true" />
+            <span>Slip</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* ── MAIN WORKSPACE COLUMN ── */}
+      <div className="lg-main">
+        <header className="lg-topbar">
+          <h1 className="lg-topbar__title">{activeBookSpec.heading}</h1>
+
+          <div className="lg-topbar__actions">
+            <button
+              type="button"
+              className="btn-ledger btn-ledger-ai"
+              onClick={() => {
+                playSound.click();
+                setIsAuditModalOpen(true);
+              }}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              <span>AI Audit</span>
+            </button>
+
+            <div className="lg-quick-add-wrap" ref={quickAddRef}>
+              <button
+                type="button"
+                className="btn-ledger btn-ledger-primary"
+                aria-expanded={activeTab === "OVERVIEW" ? isQuickAddMenuOpen : undefined}
+                aria-haspopup={activeTab === "OVERVIEW" ? "menu" : undefined}
+                onClick={handlePrimaryAdd}
+              >
+                <Plus size={14} aria-hidden="true" />
+                <span>{primaryAddLabel}</span>
+                {activeTab === "OVERVIEW" && <ChevronDown size={13} aria-hidden="true" />}
+              </button>
+
+              {activeTab === "OVERVIEW" && isQuickAddMenuOpen && (
+                <div className="lg-quick-add-menu" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsQuickAddMenuOpen(false);
+                      setActiveTab("DAILY");
+                      setIsAddDailyExpenseOpen(true);
+                    }}
+                  >
+                    <Receipt size={14} aria-hidden="true" />
+                    <span>Daily expense</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsQuickAddMenuOpen(false);
+                      setEditingSub(null);
+                      setIsAddSubOpen(true);
+                    }}
+                  >
+                    <Repeat size={14} aria-hidden="true" />
+                    <span>Subscription</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsQuickAddMenuOpen(false);
+                      setEditingInvestment(null);
+                      setInvestmentPrefill(null);
+                      setIsAddInvestmentOpen(true);
+                    }}
+                  >
+                    <Coins size={14} aria-hidden="true" />
+                    <span>Recurring investment</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsQuickAddMenuOpen(false);
+                      setEditingDebt(null);
+                      setIsAddDebtOpen(true);
+                    }}
+                  >
+                    <CreditCard size={14} aria-hidden="true" />
+                    <span>Debt account</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsQuickAddMenuOpen(false);
+                      setEditingIncome(null);
+                      setIsAddIncomeOpen(true);
+                    }}
+                  >
+                    <TrendingUp size={14} aria-hidden="true" />
+                    <span>Income stream</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsQuickAddMenuOpen(false);
+                      setEditingAsset(null);
+                      setAssetPrefill(null);
+                      setIsAddAssetOpen(true);
+                    }}
+                  >
+                    <Landmark size={14} aria-hidden="true" />
+                    <span>Asset / holding</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {actionError && (
+          <div className="lg-inline-alert is-error" role="alert">
+            <div className="lg-inline-alert__msg">
+              <AlertCircle size={15} aria-hidden="true" />
+              <span>{actionError}</span>
+            </div>
+            <button
+              type="button"
+              className="lg-icon-btn"
+              onClick={() => setActionError(null)}
+              aria-label="Dismiss error"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        <div className="lg-workspace">
+          {/* ── TAB CONTENT ── */}
       {loading ? (
         <div className="ledger-loading-state">
           <div className="ledger-loading-label">Loading financial ledger…</div>
@@ -1122,6 +1289,8 @@ function LedgerContent() {
           )}
         </>
       )}
+        </div>
+      </div>
 
       {/* ── MODALS ── */}
       <AddSubscriptionModal

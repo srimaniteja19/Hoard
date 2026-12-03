@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T16:25:00.000Z",
+  "title": "Design System: Hoard",
+  "extensions": {
+    "colorMeta": {
+      "paper-linen": {
+        "role": "neutral",
+        "displayName": "Paper Linen",
+        "canonical": "#FAF6EE",
+        "tonalRamp": ["#2A241C", "#4E4539", "#746858", "#9B8F7E", "#BFB5A6", "#DFD7C8", "#F3EDE2", "#FAF6EE"]
+      },
+      "cream-canvas": {
+        "role": "neutral",
+        "displayName": "Cream Canvas",
+        "canonical": "#F3EDE2",
+        "tonalRamp": ["#28221A", "#4B4235", "#706453", "#978A78", "#BBB09F", "#DBD2C2", "#EAE3D4", "#F3EDE2"]
+      },
+      "shelf-oat": {
+        "role": "neutral",
+        "displayName": "Shelf Oat",
+        "canonical": "#E6DEC8",
+        "tonalRamp": ["#2A2418", "#4D4331", "#71654F", "#968870", "#B9AC94", "#D5CBB5", "#E6DEC8", "#F4EFE3"]
+      },
+      "espresso-ink": {
+        "role": "neutral",
+        "displayName": "Espresso Ink",
+        "canonical": "#181512",
+        "tonalRamp": ["#181512", "#2D2823", "#463F38", "#635A51", "#857B70", "#ABA196", "#CFC7BD", "#F0ECE6"]
+      },
+      "goldenrod-accent": {
+        "role": "primary",
+        "displayName": "Goldenrod Accent",
+        "canonical": "#F4B942",
+        "tonalRamp": ["#3C2804", "#66460A", "#936713", "#BE891F", "#E2A933", "#F4B942", "#F7CE78", "#FCE9BC"]
+      },
+      "vermilion-alert": {
+        "role": "secondary",
+        "displayName": "Vermilion Alert",
+        "canonical": "#E0533C",
+        "tonalRamp": ["#3D1009", "#691E13", "#962E1E", "#BF402B", "#E0533C", "#EB7A66", "#F4A99B", "#FAD9D3"]
+      },
+      "cerulean-info": {
+        "role": "secondary",
+        "displayName": "Cerulean Info",
+        "canonical": "#4895B8",
+        "tonalRamp": ["#0E2936", "#1B465A", "#2A647E", "#3A80A0", "#4895B8", "#6EB0CE", "#9FD0E6", "#D4ECF7"]
+      },
+      "sage-lime": {
+        "role": "tertiary",
+        "displayName": "Sage Lime",
+        "canonical": "#72A868",
+        "tonalRamp": ["#1A2D17", "#2F4E29", "#46703E", "#5D9053", "#72A868", "#92BE8A", "#B9D7B3", "#E2F0DF"]
+      },
+      "persimmon-warn": {
+        "role": "tertiary",
+        "displayName": "Persimmon Warn",
+        "canonical": "#E07A38",
+        "tonalRamp": ["#3E1C07", "#6A320F", "#984B1A", "#C26528", "#E07A38", "#EA9B65", "#F3BE98", "#FAE3D1"]
+      },
+      "heather-violet": {
+        "role": "tertiary",
+        "displayName": "Heather Violet",
+        "canonical": "#786FA6",
+        "tonalRamp": ["#201D32", "#373254", "#504A78", "#665E92", "#786FA6", "#9790BD", "#BDB8D6", "#E3E1EF"]
+      },
+      "verdigris-mint": {
+        "role": "secondary",
+        "displayName": "Verdigris Mint",
+        "canonical": "#43A089",
+        "tonalRamp": ["#0C2C24", "#184C3F", "#256D5C", "#348B76", "#43A089", "#69BAA6", "#9CD4C6", "#D4EFE8"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display Numerals", "purpose": "Monumental financial totals and page mastheads." },
+      "headline": { "displayName": "Editorial Headline", "purpose": "Active folio headings and section titles." },
+      "body": { "displayName": "Workhorse Body", "purpose": "Ledger entry descriptions, form controls, and prose." },
+      "serif": { "displayName": "Reading Serif", "purpose": "Long-form Reader, Studio, and TIL copy." },
+      "label": { "displayName": "Tabular Mono", "purpose": "Accounting columns, button labels, and field headers." }
+    },
+    "shadows": [
+      { "name": "modal-elevation", "value": "0 18px 44px color-mix(in oklab, var(--shadow-ink, var(--ink)) 24%, transparent)", "purpose": "Diffuse elevation reserved strictly for modal dialogs and popover menus." }
+    ],
+    "motion": [
+      { "name": "ease-out-expo", "value": "320ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Proportional bar width and Marimekko flex-grow reflows." },
+      { "name": "ease-control", "value": "120ms ease-out", "purpose": "Crisp background inversion on buttons and nav books." }
+    ],
+    "breakpoints": [
+      { "name": "tablet-stack", "value": "1120px" },
+      { "name": "mobile-ribbon", "value": "960px" },
+      { "name": "phone", "value": "680px" },
+      { "name": "phone-narrow", "value": "520px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Command Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Zero-radius primary action button filled in the active sector plate color.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\"><path d=\"M12 5v14M5 12h14\"/></svg>LOG ENTRY</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 2px solid var(--border-ink, #181512); border-radius: 0; background: color-mix(in oklab, var(--sector-accent, #F4B942) var(--cover-mix, 72%), var(--paper, #FAF6EE)); color: var(--cover-ink, #181512); font-family: var(--mono, monospace); font-size: 11.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out; } .ds-btn-primary:hover { background: var(--ink, #181512); color: var(--paper, #FAF6EE); } .ds-btn-primary:focus-visible { outline: 2px solid var(--ink, #181512); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Frame Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Sharp 2px ink-bordered secondary utility trigger.",
+      "html": "<button class=\"ds-btn-secondary\">AI AUDIT</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border: 2px solid var(--border-ink, #181512); border-radius: 0; background: var(--paper, #FAF6EE); color: var(--ink, #181512); font-family: var(--mono, monospace); font-size: 11.5px; font-weight: 700; text-transform: uppercase; cursor: pointer; transition: background-color 120ms ease-out; } .ds-btn-secondary:hover { background: color-mix(in oklab, var(--ink, #181512) 9%, var(--paper, #FAF6EE)); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--ink, #181512); outline-offset: 2px; }"
+    },
+    {
+      "name": "Proportional Book Tab",
+      "kind": "nav",
+      "refersTo": "nav-book",
+      "description": "Spine navigation tab embedding a proportional dollar-weight bar.",
+      "html": "<button class=\"ds-book-tab is-active\"><div class=\"ds-book-top\"><span>Overview</span><span class=\"ds-val\">$184.9K</span></div><div class=\"ds-book-track\"><div class=\"ds-book-fill\"></div></div></button>",
+      "css": ".ds-book-tab { width: 208px; padding: 10px; border: 2px solid var(--border-ink, #181512); border-radius: 0; background: color-mix(in oklab, var(--yel, #F4B942) 72%, var(--paper, #FAF6EE)); color: var(--cover-ink, #181512); display: flex; flex-direction: column; gap: 7px; cursor: pointer; text-align: left; } .ds-book-tab:focus-visible { outline: 2px solid var(--ink, #181512); outline-offset: 2px; } .ds-book-top { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; } .ds-val { font-family: var(--mono, monospace); font-size: 11.5px; } .ds-book-track { width: 100%; height: 9px; border: 1.5px solid var(--border-ink, #181512); background: var(--paper, #FAF6EE); } .ds-book-fill { width: 82%; height: 100%; background: var(--cover-ink, #181512); }"
+    },
+    {
+      "name": "Reversed Inspector Action",
+      "kind": "button",
+      "refersTo": "button-inverted",
+      "description": "High-contrast bordered control inside reversed dark inspector planes.",
+      "html": "<button class=\"ds-inspector-btn\">FIRE SIMULATOR</button>",
+      "css": ".ds-inspector-btn { padding: 8px 10px; border: 1.5px solid var(--paper, #FAF6EE); border-radius: 0; background: var(--ink, #181512); color: var(--paper, #FAF6EE); font-family: var(--mono, monospace); font-size: 11px; font-weight: 700; text-transform: uppercase; cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out; } .ds-inspector-btn:hover { background: var(--paper, #FAF6EE); color: var(--ink, #181512); }"
+    },
+    {
+      "name": "Sharp Folio Input",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Zero-radius text/numeric field with strong ink focus outline.",
+      "html": "<input class=\"ds-input\" type=\"text\" value=\"$125.00\" aria-label=\"Amount\" />",
+      "css": ".ds-input { padding: 9px 10px; border: 2px solid var(--border-ink, #181512); border-radius: 0; background: var(--paper, #FAF6EE); color: var(--ink, #181512); font-family: var(--mono, monospace); font-size: 13.5px; } .ds-input:focus { outline: 2px solid var(--ink, #181512); outline-offset: 1px; }"
+    },
+    {
+      "name": "Marimekko Cash Segment",
+      "kind": "custom",
+      "refersTo": "button-secondary",
+      "description": "Full-bleed proportional segment mapping monthly dollar flow directly into filterable width.",
+      "html": "<div class=\"ds-mekko\"><button class=\"ds-mekko-seg ds-a\"><span>TAXES 30%</span><strong>$3.3K</strong></button><button class=\"ds-mekko-seg ds-b\"><span>SIPs 20%</span><strong>$2.2K</strong></button><button class=\"ds-mekko-seg ds-c\"><span>SURPLUS 40%</span><strong>$4.3K</strong></button></div>",
+      "css": ".ds-mekko { display: flex; width: 100%; min-height: 70px; border: 2px solid var(--border-ink, #181512); } .ds-mekko-seg { border: none; border-right: 2px solid var(--border-ink, #181512); padding: 10px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; font-family: var(--mono, monospace); font-size: 11px; color: var(--cover-ink, #181512); cursor: pointer; } .ds-mekko-seg:last-child { border-right: none; } .ds-a { flex-grow: 30; background: var(--shelf, #E6DEC8); } .ds-b { flex-grow: 20; background: color-mix(in oklab, var(--mint, #43A089) 72%, var(--paper, #FAF6EE)); } .ds-c { flex-grow: 40; background: color-mix(in oklab, var(--lime, #72A868) 72%, var(--paper, #FAF6EE)); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Printed Broadsheet Workbench",
+    "overview": "Hoard is a closed-loop personal learning and operational workbench that refuses generic SaaS rounded cards, blurry glass pills, and medium-contrast templates. Hierarchy comes from stark typographic scale contrast, crisp `2px` architectural ink rules, and committed solid chromatic plates derived semantically from a 6-theme CSS custom property cascade (`Kinfolk Paper`, `Kyoto Matcha`, `Atelier Terracotta`, `Nocturne Espresso`, `Nordic Fjord`, and `Matte Black`).\n\nEvery number sits beside a named item, table, or action rather than floating inside isolated KPI boxes. Across routes and viewports, chrome yields quickly to high-density scanning, proportional data-ink bars, and interactive single-screen controls that respond immediately without modal friction.",
+    "keyCharacteristics": [
+      "Zero-radius architectural geometry (`0px`) framed by continuous `2px` ink boundaries.",
+      "Theme-agnostic semantic color mixing (`color-mix(in oklab, var(--kc) var(--cover-mix), var(--surface))`) preserving contrast across all light and dark themes.",
+      "Tabular monospace accounting columns paired with heavy condensed grotesk numerals.",
+      "Reversed ink plates reserved strictly for analytical inspectors, totals, or primary solvency arguments."
+    ],
+    "rules": [
+      {
+        "name": "The Adaptive Cover-Mix Rule",
+        "body": "Solid chromatic plates never hardcode hex values and never assume light backgrounds; components mix sector ink over surface via `color-mix(in oklab, var(--sector-accent) var(--cover-mix), var(--paper))` with `var(--cover-ink)` foregrounds.",
+        "section": "colors"
+      },
+      {
+        "name": "The Single Reversal Rule",
+        "body": "Solid `var(--ink)` fill with `var(--paper)` foreground is reserved strictly for active analytical inspectors and summary solvency blocks, using `color-mix(in oklab, var(--yel) 42%, var(--paper))` for highlights so both light and dark themes stay accessible.",
+        "section": "colors"
+      },
+      {
+        "name": "The Zero-Eyebrow Rule",
+        "body": "Never place uppercase micro-labels above `<h1>`–`<h4>` headings; structural division comes from scale and `2px` rules alone.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do express hierarchy through stark display numerals (`36px`–`56px`) paired directly next to named accounts, obligations, and inline actions.",
+      "Do use continuous `2px solid var(--border-ink)` structural borders and double accounting rules (`6px double`) to separate summary totals.",
+      "Do ensure every chart, table, and navigation strip respects `minmax(0, 1fr)` grid containment on `375px`–`390px` viewports."
+    ],
+    "donts": [
+      "Don't hardcode hex colors inside TSX or CSS component rules; derive every plane through Hoard's CSS custom properties and `color-mix(in oklab, ...)`.",
+      "Don't add `999px` pill badges, rounded SaaS KPI card grids, radial corner glows, blurry floating bars, or uppercase kickers above `<h1>`–`<h4>` headings.",
+      "Don't scatter drop shadows onto static containers; reserve elevation exclusively for overlays and dropdown menus."
+    ]
+  }
+}

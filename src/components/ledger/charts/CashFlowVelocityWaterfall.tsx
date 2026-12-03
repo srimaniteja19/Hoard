@@ -7,13 +7,14 @@ import { playSound } from "@/lib/sound";
 import { CashFlowSankeyChart } from "./CashFlowSankeyChart";
 import { GitMerge, SlidersHorizontal, TrendingUp } from "lucide-react";
 
-type NavTabTarget = "SUBSCRIPTIONS" | "DEBTS" | "INVESTMENTS" | "CASHFLOW";
+type NavTabTarget = "SUBSCRIPTIONS" | "DEBTS" | "INVESTMENTS" | "CASHFLOW" | "DAILY";
 
 interface CashFlowVelocityWaterfallProps {
   cashFlow: CashFlowSummary;
   incomes: FinancialIncomeRow[];
   currency?: string;
   investmentCurrency?: string;
+  dailySpendUsd?: number;
   onNavigateTab?: (tab: NavTabTarget) => void;
 }
 
@@ -32,12 +33,14 @@ export const CashFlowVelocityWaterfall: React.FC<CashFlowVelocityWaterfallProps>
   cashFlow,
   currency = "USD",
   investmentCurrency = "INR",
+  dailySpendUsd = 0,
   onNavigateTab,
 }) => {
   const [mode, setMode] = useState<"STREAM" | "BRIDGE">("STREAM");
   const [hoveredStepId, setHoveredStepId] = useState<string | null>(null);
 
   const sipUsd = Math.max(0, cashFlow.monthlyRecurringInvestmentsUsd ?? 0);
+  const netSurplusAfterDaily = cashFlow.monthlyNetSurplus - dailySpendUsd;
 
   const bridgeSteps = useMemo<BridgeStep[]>(() => {
     const gross = cashFlow.monthlyGrossIncome;
@@ -45,7 +48,7 @@ export const CashFlowVelocityWaterfall: React.FC<CashFlowVelocityWaterfallProps>
     const net = cashFlow.monthlyNetTakeHome;
     const subs = Math.max(0, cashFlow.monthlySubscriptions);
     const debt = Math.max(0, cashFlow.monthlyDebtMinimums);
-    const surplus = cashFlow.monthlyNetSurplus;
+    const surplus = netSurplusAfterDaily;
 
     const steps: BridgeStep[] = [
       {
@@ -126,6 +129,20 @@ export const CashFlowVelocityWaterfall: React.FC<CashFlowVelocityWaterfallProps>
         kind: "outflow",
         tone: "var(--cyan)",
       });
+      running -= sipUsd;
+    }
+
+    if (dailySpendUsd > 0) {
+      steps.push({
+        id: "daily",
+        label: "Daily Spend",
+        shortLabel: "-Spend",
+        amount: -dailySpendUsd,
+        startVal: running,
+        endVal: running - dailySpendUsd,
+        kind: "outflow",
+        tone: "var(--yel)",
+      });
     }
 
     steps.push({
@@ -140,7 +157,7 @@ export const CashFlowVelocityWaterfall: React.FC<CashFlowVelocityWaterfallProps>
     });
 
     return steps;
-  }, [cashFlow, sipUsd]);
+  }, [cashFlow, sipUsd, dailySpendUsd, netSurplusAfterDaily]);
 
   const { minYVal, maxYVal } = useMemo(() => {
     const vals = bridgeSteps.flatMap((s) => [s.startVal, s.endVal, 0]);
@@ -201,10 +218,10 @@ export const CashFlowVelocityWaterfall: React.FC<CashFlowVelocityWaterfallProps>
           </div>
           <span
             className={`lg-pill tabular-nums ${
-              cashFlow.monthlyNetSurplus >= 0 ? "is-pos" : "is-neg"
+              netSurplusAfterDaily >= 0 ? "is-pos" : "is-neg"
             }`}
           >
-            {formatSignedCurrency(cashFlow.monthlyNetSurplus, 0, currency)} surplus
+            {formatSignedCurrency(netSurplusAfterDaily, 0, currency)} surplus
           </span>
         </div>
       </div>
@@ -214,6 +231,7 @@ export const CashFlowVelocityWaterfall: React.FC<CashFlowVelocityWaterfallProps>
           cashFlow={cashFlow}
           currency={currency}
           investmentCurrency={investmentCurrency}
+          dailySpendUsd={dailySpendUsd}
           onNavigateTab={onNavigateTab}
         />
       ) : (
@@ -306,7 +324,7 @@ export const CashFlowVelocityWaterfall: React.FC<CashFlowVelocityWaterfallProps>
                       y={topY}
                       width={colW}
                       height={barH}
-                      rx={3}
+                      rx={0}
                       fill={step.tone}
                       fillOpacity={isHovered ? 0.92 : step.kind === "outflow" ? 0.68 : 0.8}
                       stroke="var(--ink)"
