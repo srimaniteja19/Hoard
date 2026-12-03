@@ -294,6 +294,7 @@ export const CashFlowPlanner: React.FC<CashFlowPlannerProps> = ({
                 <article
                   key={inc.id}
                   className={`sub-card ${!inc.isActive ? "is-paused" : ""}`}
+                  style={{ "--card-accent": "var(--mint)" } as React.CSSProperties}
                 >
                   <div className="sub-card-top">
                     <div className="sub-card-identity">

@@ -275,7 +275,13 @@ export const SubscriptionTracker: React.FC<SubscriptionTrackerProps> = ({
               <div
                 key={sub.id}
                 className={`sub-card-editorial ${isPaused ? "is-paused" : ""}`}
-                style={{ "--cat-tone": catTone, "--sub-index": index } as React.CSSProperties}
+                style={
+                  {
+                    "--card-accent": catTone,
+                    "--cat-tone": catTone,
+                    "--sub-index": index,
+                  } as React.CSSProperties
+                }
               >
                 <div className="sub-card-header">
                   <span className="sub-card-category">

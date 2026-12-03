@@ -172,9 +172,10 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
         }}
         title="Open Market Quotes & Search (Metals, Crypto, Funds, Equities)"
       >
+        <span className="lg-live-dot" aria-hidden="true" />
         <Coins size={13} aria-hidden="true" />
-        <span className="ticker-oracle-label-full">Market Quotes</span>
-        <span className="ticker-oracle-label-short">Quotes</span>
+        <span className="ticker-oracle-label-full">Market Wire</span>
+        <span className="ticker-oracle-label-short">Wire</span>
       </button>
 
       <div className="lg-ticker-scroll" aria-label="Market quotes strip">
@@ -183,15 +184,24 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
           const isPositive = item.change >= 0;
 
           return (
-            <div key={item.id} className={`lg-ticker-item ${isPinned ? "is-pinned" : ""}`}>
-              {isPinned && <Star size={10} className="lg-ticker-star" aria-hidden="true" />}
+            <button
+              key={item.id}
+              type="button"
+              className={`lg-ticker-item ${isPinned ? "is-pinned" : ""}`}
+              onClick={() => {
+                playSound.click();
+                onOpenOracle();
+              }}
+              title="Inspect quote in Market Watch"
+            >
+              {isPinned && <Star size={10} fill="currentColor" className="lg-ticker-star" aria-hidden="true" />}
               <span className="lg-ticker-name">{item.label}</span>
-              <span className="lg-ticker-val">{item.val}</span>
-              <span className={`lg-ticker-chg ${isPositive ? "is-pos" : "is-neg"}`}>
+              <span className="lg-ticker-val tabular-nums">{item.val}</span>
+              <span className={`lg-ticker-chg tabular-nums ${isPositive ? "is-pos" : "is-neg"}`}>
                 {isPositive ? "+" : ""}
                 {item.change.toFixed(2)}%
               </span>
-            </div>
+            </button>
           );
         })}
       </div>

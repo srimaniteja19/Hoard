@@ -304,6 +304,7 @@ export const RecurringInvestmentsTracker: React.FC<RecurringInvestmentsTrackerPr
                 <article
                   key={inv.id}
                   className={`sub-card ${isPaused ? "is-paused" : ""}`}
+                  style={{ "--card-accent": toneVar } as React.CSSProperties}
                 >
                   <div className="sub-card-top">
                     <div className="sub-card-identity">

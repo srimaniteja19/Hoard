@@ -786,7 +786,7 @@ function LedgerContent() {
   };
 
   return (
-    <div className="ledger-container">
+    <div className="ledger-container" data-active-sector={activeTab.toLowerCase()}>
       {/* ── HEADER MASTHEAD ── */}
       <header className="ledger-masthead">
         <div className="ledger-title-group">
@@ -945,6 +945,7 @@ function LedgerContent() {
                 }}
                 title={`${tab.label} (Press ${tab.shortcut})`}
               >
+                <span className="tab-sector-dot" aria-hidden="true" />
                 <span className="tab-icon-box">
                   <Icon size={13} aria-hidden="true" />
                 </span>

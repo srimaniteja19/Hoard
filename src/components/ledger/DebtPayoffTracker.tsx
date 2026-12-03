@@ -560,7 +560,11 @@ export const DebtPayoffTracker: React.FC<DebtPayoffTrackerProps> = ({
               const isPayOpen = openPaymentId === debt.id;
 
               return (
-                <article key={debt.id} className="debt-card">
+                <article
+                  key={debt.id}
+                  className="debt-card"
+                  style={{ "--card-accent": toneVar } as React.CSSProperties}
+                >
                   <div className="sub-card-top">
                     <div className="sub-card-identity">
                       <span

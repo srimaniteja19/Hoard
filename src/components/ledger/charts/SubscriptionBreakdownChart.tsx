@@ -1,10 +1,17 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { FinancialSubscriptionRow, SubscriptionCategory, CATEGORY_THEMES } from "@/lib/ledger/types";
+import React, { useMemo, useState } from "react";
+import {
+  CATEGORY_THEMES,
+  FinancialSubscriptionRow,
+  SubscriptionCadence,
+  SubscriptionCategory,
+} from "@/lib/ledger/types";
 import { normalizeCadenceToMonthly } from "@/lib/ledger/subscriptionMetrics";
 import { formatCurrency } from "@/lib/ledger/formatters";
 import { convertToUsd } from "@/lib/ledger/fx";
+import { playSound } from "@/lib/sound";
+import { Repeat } from "lucide-react";
 import { getCategoryToneVar } from "../ledgerIcons";
 
 interface SubscriptionBreakdownChartProps {
@@ -19,6 +26,7 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
   currency = "USD",
 }) => {
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
+  const [cadenceView, setCadenceView] = useState<"MONTHLY" | "YEARLY">("MONTHLY");
 
   const activeSubs = useMemo(
     () => subscriptions.filter((s) => s.status === "ACTIVE" || s.status === "TRIAL"),
@@ -26,7 +34,7 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
   );
 
   const subMonthlyInBase = (s: FinancialSubscriptionRow) => {
-    const raw = normalizeCadenceToMonthly(s.amount, s.cadence as any);
+    const raw = normalizeCadenceToMonthly(s.amount, s.cadence as SubscriptionCadence);
     if (currency === "USD" && (s.currency || "USD").toUpperCase() !== "USD") {
       return convertToUsd(raw, s.currency);
     }
@@ -68,15 +76,14 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
 
   if (activeSubs.length === 0 || totalMonthlyBurn === 0) return null;
 
-  const size = 200;
+  const size = 204;
   const center = size / 2;
-  const radius = 80;
+  const radius = 84;
   const innerRadius = 56;
 
   let currentAngle = -Math.PI / 2;
-
   const slices = categoryStats.map((item) => {
-    const sliceAngle = Math.min(2 * Math.PI - 0.001, (item.pct / 100) * (2 * Math.PI));
+    const sliceAngle = Math.min(2 * Math.PI - 0.002, (item.pct / 100) * (2 * Math.PI));
     const startAngle = currentAngle;
     const endAngle = currentAngle + sliceAngle;
     currentAngle = endAngle;
@@ -101,29 +108,56 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
       "Z",
     ].join(" ");
 
-    return {
-      ...item,
-      pathData,
-    };
+    return { ...item, pathData };
   });
 
-  const activeItem = hoveredCategory ? categoryStats.find((c) => c.category === hoveredCategory) : null;
+  const activeItem = hoveredCategory
+    ? categoryStats.find((c) => c.category === hoveredCategory)
+    : null;
+  const factor = cadenceView === "YEARLY" ? 12 : 1;
 
   return (
     <section className="lg-panel lg-chart-panel" aria-label="Recurring burn distribution">
       <div className="lg-panel-head">
-        <h3>Recurring Burn by Category</h3>
+        <div className="lg-panel-title-wrap">
+          <Repeat size={15} strokeWidth={2} style={{ color: "var(--violet)" }} aria-hidden="true" />
+          <h3>Recurring Burn Ring</h3>
+        </div>
         <div className="lg-panel-actions">
-          <span className="lg-pill">{categoryStats.length} categories</span>
-          <span className="lg-chart-total-label">
-            {formatCurrency(totalMonthlyBurn, 0, currency)}/mo
-          </span>
+          <div className="lg-segmented" role="group" aria-label="Subscription burn cadence">
+            <button
+              type="button"
+              className={`lg-seg-btn ${cadenceView === "MONTHLY" ? "active" : ""}`}
+              onClick={() => {
+                playSound.click();
+                setCadenceView("MONTHLY");
+              }}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              className={`lg-seg-btn ${cadenceView === "YEARLY" ? "active" : ""}`}
+              onClick={() => {
+                playSound.click();
+                setCadenceView("YEARLY");
+              }}
+            >
+              Annual
+            </button>
+          </div>
+          <span className="lg-pill tabular-nums">{categoryStats.length} sectors</span>
         </div>
       </div>
 
       <div className="lg-donut-layout">
         <div className="lg-donut-wrap" style={{ width: `${size}px`, height: `${size}px` }}>
-          <svg viewBox={`0 0 ${size} ${size}`} className="lg-donut-svg" role="img" aria-label="Subscription breakdown chart">
+          <svg
+            viewBox={`0 0 ${size} ${size}`}
+            className="lg-donut-svg"
+            role="img"
+            aria-label="Subscription breakdown chart"
+          >
             {slices.map((slice) => {
               const isHovered = hoveredCategory === slice.category;
               return (
@@ -137,8 +171,8 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
                     cursor: "pointer",
                     transition: "transform 0.16s ease, opacity 0.15s ease",
                     transformOrigin: `${center}px ${center}px`,
-                    transform: isHovered ? "scale(1.04)" : "scale(1)",
-                    opacity: hoveredCategory && !isHovered ? 0.35 : 1,
+                    transform: isHovered ? "scale(1.045)" : "scale(1)",
+                    opacity: hoveredCategory && !isHovered ? 0.34 : 1,
                   }}
                   onMouseEnter={() => setHoveredCategory(slice.category)}
                   onMouseLeave={() => setHoveredCategory(null)}
@@ -148,49 +182,57 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
             })}
           </svg>
 
-          <div className="lg-donut-center">
+          <div className="lg-donut-center tabular-nums">
             <div className="lg-donut-center-label">
-              {activeItem ? activeItem.theme.label.slice(0, 12) : "Monthly"}
+              {activeItem
+                ? activeItem.theme.label.slice(0, 14)
+                : cadenceView === "YEARLY"
+                  ? "Annual Burn"
+                  : "Monthly Burn"}
             </div>
             <div className="lg-donut-center-val">
-              {formatCurrency(activeItem ? activeItem.totalMonthly : totalMonthlyBurn, 0, currency)}
+              {formatCurrency(
+                (activeItem ? activeItem.totalMonthly : totalMonthlyBurn) * factor,
+                0,
+                currency
+              )}
             </div>
             <div className="lg-donut-center-sub">
-              {activeItem ? `${activeItem.pct.toFixed(0)}%` : "total"}
+              {activeItem ? `${activeItem.pct.toFixed(0)}% · ${activeItem.count} plans` : `${activeSubs.length} active`}
             </div>
           </div>
         </div>
 
-        <div className="lg-chart-legend-list">
+        <div className="lg-chart-legend-list tabular-nums">
           {categoryStats.map((item) => {
             const isHovered = hoveredCategory === item.category;
             return (
-              <button
+              <div
                 key={item.category}
-                type="button"
-                className={`lg-chart-legend-row ${isHovered ? "is-hovered" : ""}`}
+                className={`lg-chart-legend-row ${isHovered ? "is-accent" : ""}`}
                 onMouseEnter={() => setHoveredCategory(item.category)}
                 onMouseLeave={() => setHoveredCategory(null)}
                 onClick={() => onSelectCategory && onSelectCategory(item.category)}
+                style={{ cursor: "pointer" }}
               >
                 <div className="lg-chart-legend-row__top">
                   <span className="lg-chart-legend-row__name">
                     <span className="lg-swatch" style={{ background: item.tone }} aria-hidden="true" />
                     <span>{item.theme.label}</span>
-                    <span className="lg-inline-meta">({item.count})</span>
+                    <span className="lg-pill">{item.count}</span>
                   </span>
                   <span className="lg-chart-legend-row__val">
-                    <b>{formatCurrency(item.totalMonthly, 2, currency)}</b>/mo
-                    <span className="lg-pill">{item.pct.toFixed(1)}%</span>
+                    {formatCurrency(item.totalMonthly * factor, 0, currency)}
+                    <span className="lg-inline-meta"> ({item.pct.toFixed(0)}%)</span>
                   </span>
                 </div>
                 <div className="lg-meter-track">
                   <div
                     className="lg-meter-fill"
-                    style={{ width: `${item.pct}%`, background: item.tone }}
+                    style={{ width: `${Math.max(4, item.pct)}%`, background: item.tone }}
                   />
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>

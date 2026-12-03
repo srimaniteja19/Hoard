@@ -1,0 +1,340 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { CashFlowSummary } from "@/lib/ledger/types";
+import { formatCurrency } from "@/lib/ledger/formatters";
+import { playSound } from "@/lib/sound";
+
+type NavTabTarget = "SUBSCRIPTIONS" | "DEBTS" | "INVESTMENTS" | "CASHFLOW";
+
+interface CashFlowSankeyChartProps {
+  cashFlow: CashFlowSummary;
+  currency?: string;
+  investmentCurrency?: string;
+  onNavigateTab?: (tab: NavTabTarget) => void;
+}
+
+interface FlowNode {
+  id: string;
+  label: string;
+  value: number;
+  tone: string;
+  tabTarget?: NavTabTarget;
+  subLabel?: string;
+}
+
+export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
+  cashFlow,
+  currency = "USD",
+  investmentCurrency = "INR",
+  onNavigateTab,
+}) => {
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  const sipUsd = Math.max(0, cashFlow.monthlyRecurringInvestmentsUsd ?? 0);
+  const surplusPositive = Math.max(0, cashFlow.monthlyNetSurplus);
+  const deficitAmount = cashFlow.monthlyNetSurplus < 0 ? Math.abs(cashFlow.monthlyNetSurplus) : 0;
+
+  const nodes = useMemo<FlowNode[]>(() => {
+    const items: FlowNode[] = [
+      {
+        id: "tax",
+        label: "Tax Withholding",
+        value: Math.max(0, cashFlow.monthlyTaxWithholding),
+        tone: "var(--orange)",
+        tabTarget: "CASHFLOW",
+      },
+      {
+        id: "subs",
+        label: "Subscriptions",
+        value: Math.max(0, cashFlow.monthlySubscriptions),
+        tone: "var(--violet)",
+        tabTarget: "SUBSCRIPTIONS",
+      },
+      {
+        id: "debt",
+        label: "Debt Minimums",
+        value: Math.max(0, cashFlow.monthlyDebtMinimums),
+        tone: "var(--pink)",
+        tabTarget: "DEBTS",
+      },
+      {
+        id: "sip",
+        label: "Recurring SIPs",
+        value: sipUsd,
+        tone: "var(--cyan)",
+        tabTarget: "INVESTMENTS",
+        subLabel:
+          cashFlow.monthlyRecurringInvestments > 0 && investmentCurrency !== "USD"
+            ? formatCurrency(cashFlow.monthlyRecurringInvestments, 0, investmentCurrency)
+            : undefined,
+      },
+      {
+        id: "surplus",
+        label: "Free Surplus",
+        value: surplusPositive,
+        tone: "var(--mint)",
+        tabTarget: "CASHFLOW",
+      },
+    ];
+    return items.filter((n) => n.value > 0);
+  }, [
+    cashFlow.monthlyTaxWithholding,
+    cashFlow.monthlySubscriptions,
+    cashFlow.monthlyDebtMinimums,
+    cashFlow.monthlyRecurringInvestments,
+    investmentCurrency,
+    sipUsd,
+    surplusPositive,
+  ]);
+
+  const totalFlow = useMemo(() => {
+    const sumNodes = nodes.reduce((s, n) => s + n.value, 0);
+    return Math.max(cashFlow.monthlyGrossIncome, sumNodes, 1);
+  }, [cashFlow.monthlyGrossIncome, nodes]);
+
+  if (cashFlow.monthlyGrossIncome <= 0 && nodes.length === 0) {
+    return (
+      <div className="lg-empty-inline">
+        Add an active income stream or recurring expense to visualize your monthly cash-flow stream.
+      </div>
+    );
+  }
+
+  const W = 760;
+  const H = 264;
+  const padY = 20;
+  const usableH = H - padY * 2;
+  const leftX = 16;
+  const leftW = 148;
+  const ribbonStartX = leftX + leftW;
+  const rightBarX = W - 210;
+  const rightBarW = 12;
+  const labelStartX = rightBarX + rightBarW + 12;
+
+  const nodeGap = nodes.length > 1 ? 10 : 0;
+  const maxRibbonTotalH = Math.max(40, usableH - nodeGap * Math.max(0, nodes.length - 1));
+  const totalSourceH = Math.max(36, maxRibbonTotalH);
+  const sourceTopY = padY + (usableH - totalSourceH) / 2;
+
+  let curSourceY = sourceTopY;
+  let curTargetY = padY + (usableH - (maxRibbonTotalH + nodeGap * Math.max(0, nodes.length - 1))) / 2;
+
+  const ribbons = nodes.map((node) => {
+    const share = node.value / totalFlow;
+    const h = Math.max(10, share * maxRibbonTotalH);
+    const sY0 = curSourceY;
+    const sY1 = sY0 + h;
+    curSourceY = sY1;
+
+    const tY0 = curTargetY;
+    const tY1 = tY0 + h;
+    curTargetY = tY1 + nodeGap;
+
+    const c1X = ribbonStartX + (rightBarX - ribbonStartX) * 0.44;
+    const c2X = ribbonStartX + (rightBarX - ribbonStartX) * 0.56;
+
+    const d = [
+      `M ${ribbonStartX} ${sY0.toFixed(1)}`,
+      `C ${c1X.toFixed(1)} ${sY0.toFixed(1)}, ${c2X.toFixed(1)} ${tY0.toFixed(1)}, ${rightBarX} ${tY0.toFixed(1)}`,
+      `L ${rightBarX} ${tY1.toFixed(1)}`,
+      `C ${c2X.toFixed(1)} ${tY1.toFixed(1)}, ${c1X.toFixed(1)} ${sY1.toFixed(1)}, ${ribbonStartX} ${sY1.toFixed(1)}`,
+      "Z",
+    ].join(" ");
+
+    return {
+      ...node,
+      sharePct: (node.value / Math.max(cashFlow.monthlyGrossIncome, totalFlow)) * 100,
+      d,
+      tY0,
+      tY1,
+      midY: (tY0 + tY1) / 2,
+      h,
+    };
+  });
+
+  const activeNode = hoveredId ? ribbons.find((r) => r.id === hoveredId) : null;
+
+  return (
+    <div className="lg-sankey-wrap">
+      <div className="lg-chart-plot lg-svg-scroll">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="lg-sankey-svg"
+          role="img"
+          aria-label="Monthly cash flow distribution stream"
+        >
+          <defs>
+            <linearGradient id="sankeySourceGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--mint)" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="var(--cyan)" stopOpacity="0.14" />
+            </linearGradient>
+          </defs>
+
+          {/* Left Source Plate */}
+          <rect
+            x={leftX}
+            y={sourceTopY}
+            width={leftW}
+            height={totalSourceH}
+            rx={5}
+            fill="url(#sankeySourceGrad)"
+            stroke="var(--mint)"
+            strokeWidth={1.75}
+          />
+          <rect
+            x={leftX + leftW - 6}
+            y={sourceTopY}
+            width={6}
+            height={totalSourceH}
+            rx={2}
+            fill="var(--mint)"
+          />
+          <text
+            x={leftX + 12}
+            y={sourceTopY + totalSourceH / 2 - 10}
+            fontFamily="var(--mono)"
+            fontSize="10"
+            fontWeight="700"
+            fill="var(--ink)"
+            opacity="0.7"
+          >
+            GROSS INFLOW
+          </text>
+          <text
+            x={leftX + 12}
+            y={sourceTopY + totalSourceH / 2 + 12}
+            fontFamily="var(--display)"
+            fontSize="18"
+            fontWeight="800"
+            fill="var(--ink)"
+          >
+            {formatCurrency(cashFlow.monthlyGrossIncome, 0, currency)}
+          </text>
+          <text
+            x={leftX + 12}
+            y={sourceTopY + totalSourceH / 2 + 28}
+            fontFamily="var(--mono)"
+            fontSize="10"
+            fill="var(--ink)"
+            opacity="0.65"
+          >
+            {formatCurrency(cashFlow.monthlyGrossIncome * 12, 0, currency)}/yr
+          </text>
+
+          {/* Flow Ribbons + Destination Bars */}
+          {ribbons.map((r) => {
+            const isHovered = hoveredId === r.id;
+            const dimmed = hoveredId !== null && !isHovered;
+            return (
+              <g
+                key={r.id}
+                style={{
+                  cursor: r.tabTarget && onNavigateTab ? "pointer" : "default",
+                  opacity: dimmed ? 0.28 : 1,
+                  transition: "opacity 160ms ease",
+                }}
+                onMouseEnter={() => setHoveredId(r.id)}
+                onMouseLeave={() => setHoveredId(null)}
+                onClick={() => {
+                  if (r.tabTarget && onNavigateTab) {
+                    playSound.click();
+                    onNavigateTab(r.tabTarget);
+                  }
+                }}
+              >
+                <path
+                  d={r.d}
+                  fill={r.tone}
+                  fillOpacity={isHovered ? 0.42 : 0.24}
+                  stroke={r.tone}
+                  strokeOpacity={isHovered ? 0.95 : 0.52}
+                  strokeWidth={isHovered ? 1.75 : 1}
+                />
+                <rect
+                  x={rightBarX}
+                  y={r.tY0}
+                  width={rightBarW}
+                  height={r.h}
+                  rx={3}
+                  fill={r.tone}
+                />
+                <text
+                  x={labelStartX}
+                  y={r.midY - (r.subLabel ? 4 : 2)}
+                  fontFamily="var(--body)"
+                  fontSize="11.5"
+                  fontWeight="700"
+                  fill="var(--ink)"
+                >
+                  {r.label}
+                </text>
+                <text
+                  x={labelStartX}
+                  y={r.midY + 12}
+                  fontFamily="var(--mono)"
+                  fontSize="11"
+                  fontWeight="700"
+                  fill="var(--ink)"
+                  opacity="0.78"
+                >
+                  {formatCurrency(r.value, 0, currency)} ({r.sharePct.toFixed(0)}%)
+                  {r.subLabel ? ` · ${r.subLabel}` : ""}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+
+      {/* Live Inspector Strip */}
+      <div className="lg-chart-scrubber-bar tabular-nums">
+        <div className="lg-chart-scrubber-bar__left">
+          {activeNode ? (
+            <>
+              <span
+                className="lg-swatch"
+                style={{ backgroundColor: activeNode.tone }}
+                aria-hidden="true"
+              />
+              <strong>{activeNode.label}</strong>
+              <span className="lg-pill">{activeNode.sharePct.toFixed(1)}% of inflow</span>
+              {activeNode.tabTarget && onNavigateTab && (
+                <span className="lg-inline-meta">Click ribbon to open sector</span>
+              )}
+            </>
+          ) : (
+            <>
+              <span className="lg-pill lg-pill-mint">
+                Savings rate {cashFlow.savingsRatePct.toFixed(1)}%
+              </span>
+              <span className="lg-inline-meta">
+                Hover any stream to inspect monthly &amp; annualized allocation
+              </span>
+            </>
+          )}
+        </div>
+        <div className="lg-chart-scrubber-bar__right">
+          {activeNode ? (
+            <>
+              <span>
+                Monthly: <strong>{formatCurrency(activeNode.value, 2, currency)}</strong>
+              </span>
+              <span>
+                Annual: <strong>{formatCurrency(activeNode.value * 12, 0, currency)}/yr</strong>
+              </span>
+            </>
+          ) : deficitAmount > 0 ? (
+            <span className="is-neg">
+              Monthly deficit: <strong>-{formatCurrency(deficitAmount, 0, currency)}</strong>
+            </span>
+          ) : (
+            <span>
+              Invested velocity: <strong>{cashFlow.wealthVelocityPct.toFixed(1)}%</strong>
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

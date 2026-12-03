@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { FinancialDebtRow, DebtPayoffStrategy } from "@/lib/ledger/types";
+import React, { useMemo, useState } from "react";
+import { DebtPayoffStrategy, FinancialDebtRow } from "@/lib/ledger/types";
 import { calculateDebtPayoff } from "@/lib/ledger/debtPayoff";
 import { formatCurrency, getCurrencySymbol } from "@/lib/ledger/formatters";
+import { Flame } from "lucide-react";
 
 interface DebtAmortizationChartProps {
   debts: FinancialDebtRow[];
@@ -46,7 +47,10 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
   );
 
   const activeTimeline = useMemo(() => {
-    const map = new Map<number, { balance: number; interest: number; payments: number; targetDebt: string }>();
+    const map = new Map<
+      number,
+      { balance: number; interest: number; payments: number; targetDebt: string }
+    >();
     map.set(0, { balance: initialTotalBalance, interest: 0, payments: 0, targetDebt: "" });
 
     for (const snap of activeSchedule) {
@@ -73,8 +77,8 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
   if (debts.length === 0 || initialTotalBalance === 0) return null;
 
   const width = 680;
-  const height = 240;
-  const padding = { top: 20, right: 24, bottom: 32, left: 62 };
+  const height = 246;
+  const padding = { top: 20, right: 24, bottom: 34, left: 62 };
   const chartW = width - padding.left - padding.right;
   const chartH = height - padding.top - padding.bottom;
 
@@ -83,38 +87,42 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
     ...Array.from(activeTimeline.values()).map((v) => v.balance),
     ...Array.from(minTimeline.values())
   );
-  const maxBalance = Math.max(100, maxObserved * 1.05);
+  const maxBalance = Math.max(100, maxObserved * 1.06);
 
   const getX = (month: number) => padding.left + (month / maxMonths) * chartW;
-  const getY = (balance: number) => padding.top + chartH - (Math.max(0, balance) / maxBalance) * chartH;
+  const getY = (balance: number) =>
+    padding.top + chartH - (Math.max(0, balance) / maxBalance) * chartH;
 
-  const buildPath = (timeline: Map<number, any>, isMin = false) => {
-    const points: string[] = [];
-    const months = Array.from(timeline.keys()).sort((a, b) => a - b);
+  const activeMonths = Array.from(activeTimeline.keys()).sort((a, b) => a - b);
+  const minMonths = Array.from(minTimeline.keys()).sort((a, b) => a - b);
 
-    for (let i = 0; i < months.length; i++) {
-      const m = months[i];
-      const bal = isMin ? timeline.get(m) : timeline.get(m)?.balance ?? 0;
-      const x = getX(m);
-      const y = getY(bal);
-      points.push(`${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`);
-    }
-    return points.join(" ");
-  };
+  const activePathD = activeMonths
+    .map((m, i) => `${i === 0 ? "M" : "L"} ${getX(m).toFixed(1)} ${getY(activeTimeline.get(m)?.balance ?? 0).toFixed(1)}`)
+    .join(" ");
+  const minPathD = minMonths
+    .map((m, i) => `${i === 0 ? "M" : "L"} ${getX(m).toFixed(1)} ${getY(minTimeline.get(m) ?? 0).toFixed(1)}`)
+    .join(" ");
 
-  const activePathD = buildPath(activeTimeline);
-  const minPathD = buildPath(minTimeline, true);
   const activeLastMonth = activeSim.monthsToPayoff;
   const activeLastBal = activeTimeline.get(activeLastMonth)?.balance ?? 0;
-  const activeAreaD = `${activePathD} L ${getX(activeLastMonth)} ${getY(0)} L ${getX(0)} ${getY(0)} Z`;
+  const activeAreaD = `${activePathD} L ${getX(activeLastMonth).toFixed(1)} ${getY(0).toFixed(1)} L ${getX(0).toFixed(1)} ${getY(0).toFixed(1)} Z`;
 
-  const currentMonthIdx = hoveredMonth !== null ? hoveredMonth : Math.min(activeSim.monthsToPayoff, 3);
+  // Shaded interest-savings zone between minimum curve and accelerated curve
+  const reverseActivePts = [...activeMonths]
+    .reverse()
+    .map((m) => `L ${getX(m).toFixed(1)} ${getY(activeTimeline.get(m)?.balance ?? 0).toFixed(1)}`)
+    .join(" ");
+  const savingsWedgeD = `${minPathD} L ${getX(maxMonths).toFixed(1)} ${getY(0).toFixed(1)} ${reverseActivePts} Z`;
+
+  const currentMonthIdx =
+    hoveredMonth !== null ? hoveredMonth : Math.min(activeSim.monthsToPayoff, 3);
   const currentActiveData = activeTimeline.get(currentMonthIdx) || {
     balance: activeLastBal,
     interest: 0,
     payments: 0,
     targetDebt: "",
   };
+  const currentMinBalance = minTimeline.get(currentMonthIdx) ?? 0;
 
   const sym = getCurrencySymbol(currency);
 
@@ -130,22 +138,25 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
   return (
     <section className="lg-panel lg-chart-panel" aria-label="Debt amortization chart">
       <div className="lg-panel-head">
-        <h3>
-          {activeStrategy === "AVALANCHE" ? "Avalanche" : "Snowball"} Payoff vs. Minimums
-        </h3>
+        <div className="lg-panel-title-wrap">
+          <Flame size={15} strokeWidth={2} style={{ color: "var(--pink)" }} aria-hidden="true" />
+          <h3>
+            {activeStrategy === "AVALANCHE" ? "Avalanche" : "Snowball"} Payoff vs. Minimums
+          </h3>
+        </div>
         <div className="lg-chart-inline-legend">
           <span className="lg-legend-key">
-            <span className="lg-legend-line is-neg" aria-hidden="true" />
+            <span className="lg-legend-line" style={{ background: "var(--pink)" }} aria-hidden="true" />
             Minimums only
           </span>
           <span className="lg-legend-key">
-            <span className="lg-legend-line is-pos" aria-hidden="true" />
+            <span className="lg-legend-line" style={{ background: "var(--mint)" }} aria-hidden="true" />
             Accelerated (+{formatCurrency(extraPayment, 0, currency)}/mo)
           </span>
         </div>
       </div>
 
-      <div className="lg-svg-scroll">
+      <div className="lg-chart-plot lg-svg-scroll">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="lg-amort-svg"
@@ -162,8 +173,12 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
         >
           <defs>
             <linearGradient id="activeDebtGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--lime)" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="var(--lime)" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="var(--mint)" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="var(--mint)" stopOpacity="0.02" />
+            </linearGradient>
+            <linearGradient id="debtSavingsZone" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="var(--cyan)" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="var(--pink)" stopOpacity="0.16" />
             </linearGradient>
           </defs>
 
@@ -188,7 +203,7 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
                   fontFamily="var(--mono)"
                   fontSize="9.5"
                   fill="var(--ink)"
-                  opacity="0.58"
+                  opacity="0.6"
                 >
                   {sym}
                   {val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toFixed(0)}
@@ -206,31 +221,45 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
               fontFamily="var(--mono)"
               fontSize="9.5"
               fill="var(--ink)"
-              opacity="0.58"
+              opacity="0.6"
             >
               Mo {m}
             </text>
           ))}
 
+          <path d={savingsWedgeD} fill="url(#debtSavingsZone)" />
           <path d={activeAreaD} fill="url(#activeDebtGradient)" />
-          <path d={minPathD} fill="none" stroke="var(--pink)" strokeWidth="2" strokeDasharray="4 4" />
-          <path d={activePathD} fill="none" stroke="var(--lime)" strokeWidth="2.5" />
+          <path
+            d={minPathD}
+            fill="none"
+            stroke="var(--pink)"
+            strokeWidth="2"
+            strokeDasharray="5 4"
+          />
+          <path d={activePathD} fill="none" stroke="var(--mint)" strokeWidth="2.8" />
 
           {activeSim.payoffMilestones.map((m) => {
             const mX = getX(m.payoffMonth);
             const mY = getY(0);
             return (
               <g key={m.debtId}>
-                <circle cx={mX} cy={mY} r="4.5" fill="var(--lime)" stroke="var(--card)" strokeWidth="1.5" />
                 <line
                   x1={mX}
                   y1={padding.top}
                   x2={mX}
                   y2={mY}
-                  stroke="var(--lime)"
+                  stroke="var(--mint)"
                   strokeWidth="1"
                   strokeDasharray="2 2"
                   opacity="0.55"
+                />
+                <circle
+                  cx={mX}
+                  cy={mY}
+                  r="4.5"
+                  fill="var(--mint)"
+                  stroke="var(--card)"
+                  strokeWidth="1.5"
                 />
               </g>
             );
@@ -250,9 +279,17 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
               />
               <circle
                 cx={getX(hoveredMonth)}
+                cy={getY(currentMinBalance)}
+                r="4"
+                fill="var(--pink)"
+                stroke="var(--card)"
+                strokeWidth="1.5"
+              />
+              <circle
+                cx={getX(hoveredMonth)}
                 cy={getY(currentActiveData.balance)}
-                r="5"
-                fill="var(--lime)"
+                r="5.5"
+                fill="var(--mint)"
                 stroke="var(--ink)"
                 strokeWidth="2"
               />
@@ -261,12 +298,12 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
         </svg>
       </div>
 
-      <div className="lg-chart-scrubber-bar">
+      <div className="lg-chart-scrubber-bar tabular-nums">
         <div className="lg-chart-scrubber-bar__left">
           <span className="lg-pill">Month {currentMonthIdx}</span>
           {currentActiveData.targetDebt && (
             <span className="lg-inline-meta">
-              Targeting <b>{currentActiveData.targetDebt}</b>
+              Attacking <b>{currentActiveData.targetDebt}</b>
             </span>
           )}
         </div>
@@ -275,7 +312,8 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
             Remaining: <b className="is-neg">{formatCurrency(currentActiveData.balance, 0, currency)}</b>
           </span>
           <span>
-            Interest saved: <b className="is-pos">{formatCurrency(activeSim.interestSavedVsMinimums, 0, currency)}</b>
+            Interest saved:{" "}
+            <b className="is-pos">{formatCurrency(activeSim.interestSavedVsMinimums, 0, currency)}</b>
           </span>
         </div>
       </div>

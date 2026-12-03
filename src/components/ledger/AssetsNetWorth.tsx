@@ -331,7 +331,11 @@ export const AssetsNetWorth: React.FC<AssetsNetWorthProps> = ({
               const isEditingVal = editingBalanceId === asset.id;
 
               return (
-                <article key={asset.id} className="sub-card">
+                <article
+                  key={asset.id}
+                  className="sub-card"
+                  style={{ "--card-accent": toneVar } as React.CSSProperties}
+                >
                   <div className="sub-card-top">
                     <div className="sub-card-identity">
                       <span
