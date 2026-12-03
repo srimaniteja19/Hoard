@@ -1275,7 +1275,7 @@ export default function LedgerPage() {
   return (
     <AppPage variant="flush">
       <Suspense fallback={<AppLoading label="OPENING FINANCIAL LEDGER..." />}>
-        <div className="ledger-scroll-view">
+        <div className="ledger-scroll-view page-scroll">
           <LedgerErrorBoundary fallbackTitle="FINANCIAL LEDGER ENCOUNTERED AN ISSUE">
             <LedgerContent />
           </LedgerErrorBoundary>
