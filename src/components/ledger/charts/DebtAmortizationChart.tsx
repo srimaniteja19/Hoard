@@ -139,7 +139,7 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
     <section className="lg-panel lg-chart-panel" aria-label="Debt amortization chart">
       <div className="lg-panel-head">
         <div className="lg-panel-title-wrap">
-          <Flame size={15} strokeWidth={2} style={{ color: "var(--pink)" }} aria-hidden="true" />
+          <Flame size={15} strokeWidth={2} className="is-neg" aria-hidden="true" />
           <h3>
             {activeStrategy === "AVALANCHE" ? "Avalanche" : "Snowball"} Payoff vs. Minimums
           </h3>

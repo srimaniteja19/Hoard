@@ -7,12 +7,8 @@ import { getDebtCycleRecord } from "@/lib/ledger/debtCycleTracker";
 import { getDaysInMonth } from "@/lib/ledger/dailyExpenses";
 import { formatCurrency } from "@/lib/ledger/formatters";
 import {
-  Activity,
   AlertTriangle,
-  Calendar,
-  Flame,
   ShieldCheck,
-  TrendingDown,
 } from "lucide-react";
 
 interface DebtObligationBannerProps {
@@ -78,16 +74,16 @@ export const DebtObligationBanner: React.FC<DebtObligationBannerProps> = ({
 
   if (summary.activeCount === 0) {
     return (
-      <div className="debt-banner-card debt-banner-clear">
-        <div className="debt-banner-clear-inner">
-          <span className="lg-icon-badge" style={{ color: "var(--mint)" }}>
+      <div className="ledger-alert-banner lg-inline-banner-success">
+        <div className="ledger-alert-banner__left">
+          <span className="lg-icon-badge is-pos">
             <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />
           </span>
           <div>
-            <div className="debt-banner-title">Zero Active Debt Obligations</div>
-            <div className="debt-banner-sub">
+            <p className="ledger-alert-banner__title">Zero Active Debt Obligations</p>
+            <p className="ledger-alert-banner__body">
               Every rupee and dollar of surplus stays available for compounding and liquidity.
-            </div>
+            </p>
           </div>
         </div>
       </div>
@@ -95,68 +91,61 @@ export const DebtObligationBanner: React.FC<DebtObligationBannerProps> = ({
   }
 
   return (
-    <section className="debt-banner-card" aria-label="Monthly debt obligations">
+    <section className="lg-book-root" aria-label="Monthly debt obligations">
       {summary.isNegativeAmortization && (
-        <div className="lg-inline-banner lg-inline-banner-error" role="alert">
-          <AlertTriangle size={15} strokeWidth={2} aria-hidden="true" />
-          <span>
-            Minimum payments ({formatCurrency(summary.totalMinMonthly, 2, currency)}/mo) are below
-            accruing monthly interest ({formatCurrency(summary.totalMonthlyInterest, 2, currency)}
-            /mo). Balances will grow unless extra principal is paid.
-          </span>
+        <div className="ledger-alert-banner is-error" role="alert">
+          <div className="ledger-alert-banner__left">
+            <AlertTriangle size={15} strokeWidth={2} aria-hidden="true" />
+            <span>
+              Minimum payments ({formatCurrency(summary.totalMinMonthly, 2, currency)}/mo) are below
+              accruing monthly interest ({formatCurrency(summary.totalMonthlyInterest, 2, currency)}
+              /mo). Balances will grow unless extra principal is paid.
+            </span>
+          </div>
         </div>
       )}
 
-      <div className="debt-banner-grid">
-        <div className="debt-banner-cell">
-          <div className="debt-banner-label">
-            <Calendar size={13} strokeWidth={2} aria-hidden="true" />
-            <span>Monthly Minimums</span>
-          </div>
-          <div className="debt-banner-value tabular-nums">
+      <div className="lg-hero-band lg-hero-band--4">
+        <div className="lg-hero-cell lg-hero-plate--paper">
+          <span className="lg-cell-label">Monthly Minimums</span>
+          <div className="lg-hero-num lg-hero-num--med tabular-nums">
             {formatCurrency(summary.totalMinMonthly, 2, currency)}
           </div>
-          <div className="debt-banner-sub tabular-nums">
-            {summary.principalRatio}% principal · {summary.interestRatio}% interest split
+          <div className="lg-cell-foot tabular-nums">
+            <span>
+              {summary.principalRatio}% principal · {summary.interestRatio}% interest split
+            </span>
           </div>
         </div>
 
-        <div className="debt-banner-cell">
-          <div className="debt-banner-label">
-            <Flame size={13} strokeWidth={2} aria-hidden="true" />
-            <span>Monthly Interest Burn</span>
-          </div>
-          <div className="debt-banner-value tabular-nums" style={{ color: "var(--pink)" }}>
+        <div className="lg-hero-cell lg-hero-plate--pink">
+          <span className="lg-cell-label">Monthly Interest Burn</span>
+          <div className="lg-hero-num lg-hero-num--med tabular-nums">
             {formatCurrency(summary.totalMonthlyInterest, 2, currency)}
           </div>
-          <div className="debt-banner-sub tabular-nums">
-            {formatCurrency(summary.dailyInterestBurn, 2, currency)}/day · {summary.weightedApr.toFixed(1)}% weighted APR
+          <div className="lg-cell-foot tabular-nums">
+            <span>
+              {formatCurrency(summary.dailyInterestBurn, 2, currency)}/day · {summary.weightedApr.toFixed(1)}% weighted APR
+            </span>
           </div>
         </div>
 
-        <div className="debt-banner-cell">
-          <div className="debt-banner-label">
-            <TrendingDown size={13} strokeWidth={2} aria-hidden="true" />
-            <span>Principal Velocity (Min)</span>
-          </div>
-          <div className="debt-banner-value tabular-nums" style={{ color: "var(--mint)" }}>
+        <div className="lg-hero-cell lg-hero-plate--paper">
+          <span className="lg-cell-label">Principal Velocity (Min)</span>
+          <div className="lg-hero-num lg-hero-num--med tabular-nums is-pos">
             {formatCurrency(summary.netPrincipalFromMinimums, 2, currency)}
           </div>
-          <div className="debt-banner-sub tabular-nums">
-            {formatCurrency(summary.annualInterestDrain, 2, currency)}/yr projected interest cost
+          <div className="lg-cell-foot tabular-nums">
+            <span>
+              {formatCurrency(summary.annualInterestDrain, 2, currency)}/yr projected interest
+            </span>
           </div>
         </div>
 
-        <div className="debt-banner-cell">
-          <div className="debt-banner-label">
-            <Activity size={13} strokeWidth={2} aria-hidden="true" />
-            <span>Cycle Progress</span>
-          </div>
-          <div className="debt-banner-value tabular-nums">
-            {formatCurrency(cycleMetrics.cycleTotalPaid, 2, currency)}{" "}
-            <span className="debt-banner-of">
-              / {formatCurrency(summary.totalMinMonthly, 2, currency)}
-            </span>
+        <div className="lg-hero-cell lg-hero-plate--ink">
+          <span className="lg-cell-label lg-cell-label--accent">Cycle Progress</span>
+          <div className="lg-hero-num lg-hero-num--med tabular-nums">
+            {formatCurrency(cycleMetrics.cycleTotalPaid, 0, currency)}
           </div>
           <div className="debt-cycle-progress-track" aria-hidden="true">
             <div
@@ -164,34 +153,41 @@ export const DebtObligationBanner: React.FC<DebtObligationBannerProps> = ({
               style={{ width: `${cycleMetrics.completionPct}%` }}
             />
           </div>
+          <div className="lg-cell-foot tabular-nums">
+            <span>
+              {cycleMetrics.completionPct}% of {formatCurrency(summary.totalMinMonthly, 2, currency)} min
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="debt-banner-footer">
-        {summary.topInterestBleeder && (
-          <div className="debt-banner-chip">
-            <span className="debt-banner-chip-label">Top interest bleeder:</span>
-            <strong>{summary.topInterestBleeder.name}</strong>
-            <span className="tabular-nums">
-              ({formatCurrency(summary.topInterestBleeder.monthlyInterest, 2, currency)}/mo ·{" "}
-              {summary.topInterestBleeder.interestRate.toFixed(1)}% APR)
-            </span>
-          </div>
-        )}
-        {nextDueAccount && (
-          <div className="debt-banner-chip">
-            <span className="debt-banner-chip-label">Next due:</span>
-            <strong>{nextDueAccount.debt.name}</strong>
-            <span className="tabular-nums">
-              {nextDueAccount.daysAway === 0
-                ? "Due today"
-                : nextDueAccount.daysAway === 1
-                  ? "Due tomorrow"
-                  : `In ${nextDueAccount.daysAway} days (Day ${nextDueAccount.due})`}
-            </span>
-          </div>
-        )}
-      </div>
+      {(summary.topInterestBleeder || nextDueAccount) && (
+        <div className="lg-subbar">
+          {summary.topInterestBleeder && (
+            <div className="debt-banner-chip">
+              <span className="debt-banner-chip-label">Top interest bleeder:</span>
+              <strong>{summary.topInterestBleeder.name}</strong>
+              <span className="tabular-nums">
+                ({formatCurrency(summary.topInterestBleeder.monthlyInterest, 2, currency)}/mo ·{" "}
+                {summary.topInterestBleeder.interestRate.toFixed(1)}% APR)
+              </span>
+            </div>
+          )}
+          {nextDueAccount && (
+            <div className="debt-banner-chip">
+              <span className="debt-banner-chip-label">Next due:</span>
+              <strong>{nextDueAccount.debt.name}</strong>
+              <span className="tabular-nums">
+                {nextDueAccount.daysAway === 0
+                  ? "Due today"
+                  : nextDueAccount.daysAway === 1
+                    ? "Due tomorrow"
+                    : `In ${nextDueAccount.daysAway} days (Day ${nextDueAccount.due})`}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 };

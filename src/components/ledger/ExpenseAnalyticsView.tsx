@@ -13,11 +13,8 @@ import { getExpenseCategoryIcon } from "./ledgerIcons";
 import {
   TrendingUp,
   TrendingDown,
-  PieChart,
   BarChart3,
   Flame,
-  Award,
-  Clock,
   Receipt,
 } from "lucide-react";
 
@@ -97,18 +94,13 @@ export const ExpenseAnalyticsView: React.FC<ExpenseAnalyticsViewProps> = ({
       : "All time";
 
   return (
-    <div className="dues-analytics-wrap">
-      <div className="dues-analytics-header">
-        <div className="dues-analytics-header-left">
-          <h3 className="dues-analytics-headline">Expenditure Metrics &amp; Horizons</h3>
-        </div>
-
-        <div className="dues-analytics-header-right">
-          <span className="dues-analytics-live-tag">As of {todayStr}</span>
-        </div>
+    <div className="lg-book-root">
+      <div className="lg-band-head">
+        <h3 className="lg-band-head__title">Expenditure Metrics &amp; Horizons</h3>
+        <span className="dues-analytics-live-tag">As of {todayStr}</span>
       </div>
 
-      {/* ── 4 HORIZON CARDS ── */}
+      {/* ── 4 HORIZON HARD-RULED CELLS ── */}
       <div className="dues-cards-grid">
         <div className="dues-stat-card dues-stat-card--today">
           <div className="dues-stat-card-top">
@@ -250,13 +242,8 @@ export const ExpenseAnalyticsView: React.FC<ExpenseAnalyticsViewProps> = ({
       </div>
 
       {/* ── DEEP DIVE HORIZON CONTROLS ── */}
-      <div className="dues-deepdive-nav">
-        <div className="dues-deepdive-title-group">
-          <BarChart3 size={15} aria-hidden="true" />
-          <span className="dues-deepdive-title">Analytics scope</span>
-        </div>
-
-        <div className="dues-deepdive-buttons">
+      <div className="lg-subbar">
+        <div className="lg-segmented" role="group" aria-label="Analytics horizon scope">
           {(
             [
               { key: "THIS_WEEK", label: "This week" },
@@ -272,197 +259,192 @@ export const ExpenseAnalyticsView: React.FC<ExpenseAnalyticsViewProps> = ({
                 playSound.pop();
                 setHorizon(h.key);
               }}
-              className={`dues-deepdive-btn ${horizon === h.key ? "active" : ""}`}
+              className={`lg-seg-btn ${horizon === h.key ? "active" : ""}`}
             >
               {h.label}
             </button>
           ))}
         </div>
 
-        <div className="dues-deepdive-total-pill">
-          Period total: <b>${horizonTotal.toLocaleString()}</b> ({horizonExpenses.length})
-        </div>
-      </div>
-
-      {/* ── CATEGORY BREAKDOWN ── */}
-      <div className="dues-analytics-section">
-        <div className="dues-analytics-sec-head">
-          <h4 className="dues-sec-title">
-            <PieChart size={15} aria-hidden="true" />
-            <span>Category Allocation · {horizonTitle}</span>
-          </h4>
-          <span className="dues-sec-meta">
-            {horizonCategories.length} {horizonCategories.length === 1 ? "category" : "categories"}
+        <div className="dues-deepdive-total-pill tabular-nums">
+          <BarChart3 size={13} aria-hidden="true" />
+          <span>
+            Period total: <b>${horizonTotal.toLocaleString()}</b> ({horizonExpenses.length})
           </span>
         </div>
-
-        {horizonTotal > 0 && horizonCategories.length > 0 && (
-          <div className="dues-cat-multi-track-wrapper">
-            <div className="dues-cat-multi-track" title="Proportional spending by category">
-              {horizonCategories.map((cat) => (
-                <div
-                  key={cat.category}
-                  className="dues-cat-multi-segment"
-                  data-cat={cat.category}
-                  style={{ width: `${Math.max(2, cat.percentage)}%` }}
-                  title={`${cat.name}: $${cat.totalSpent.toFixed(0)} (${cat.percentage}%)`}
-                />
-              ))}
-            </div>
-
-            <div className="dues-cat-legend-row">
-              {horizonCategories.map((cat) => (
-                <div key={cat.category} className="dues-cat-legend-item">
-                  <span className="dues-cat-legend-dot" data-cat={cat.category} />
-                  <span className="dues-cat-legend-name">{cat.name}:</span>
-                  <span className="dues-cat-legend-val">
-                    ${cat.totalSpent.toFixed(2)} ({cat.percentage}%)
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {horizonCategories.length === 0 ? (
-          <div className="dues-analytics-empty-box">
-            <Receipt size={24} aria-hidden="true" />
-            <span>No expenses logged in this selected horizon.</span>
-          </div>
-        ) : (
-          <div className="dues-cat-cards-grid">
-            {horizonCategories.map((cat, idx) => {
-              const IconComp = getExpenseCategoryIcon(cat.category);
-              const isTop = idx === 0;
-              return (
-                <div
-                  key={cat.category}
-                  className={`dues-cat-stat-card ${isTop ? "dues-cat-stat-card--top" : ""}`}
-                >
-                  <div className="dues-cat-card-top">
-                    <div className="dues-today-icon-badge" data-cat={cat.category}>
-                      <IconComp size={15} strokeWidth={2.2} aria-hidden="true" />
-                    </div>
-
-                    <div className="dues-cat-card-title-wrap">
-                      <span className="dues-cat-card-name">{cat.name}</span>
-                      <span className="dues-cat-card-pct">{cat.percentage}% of total</span>
-                    </div>
-
-                    {isTop && (
-                      <span className="dues-top-cat-pill">
-                        <Flame size={10} strokeWidth={2.5} aria-hidden="true" /> Top spend
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="dues-cat-card-amount">
-                    ${cat.totalSpent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </div>
-
-                  <div className="dues-cat-micro-track">
-                    <div
-                      className="dues-cat-micro-fill"
-                      data-cat={cat.category}
-                      style={{ width: `${Math.max(3, cat.percentage)}%` }}
-                    />
-                  </div>
-
-                  <div className="dues-cat-card-footer">
-                    <span className="dues-cat-card-footer-item">
-                      {cat.count} {cat.count === 1 ? "entry" : "entries"}
-                    </span>
-                    <span className="dues-cat-card-footer-item">avg ${cat.average.toFixed(2)}/entry</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
 
-      {/* ── DAY OF WEEK RADAR ── */}
-      <div className="dues-analytics-section">
-        <div className="dues-analytics-sec-head">
-          <h4 className="dues-sec-title">
-            <Clock size={15} aria-hidden="true" />
-            <span>Spending by Day of Week</span>
-          </h4>
-          {peakDay && peakDay.totalSpent > 0 && (
-            <span className="dues-peak-day-badge">
-              Peak: {peakDay.dayName} (${peakDay.totalSpent.toFixed(0)} total)
-            </span>
-          )}
-        </div>
-
-        <div className="dues-dow-chart-card">
-          <div className="dues-dow-bars-container">
-            {analytics.dayOfWeek.map((d) => {
-              const heightPct = Math.min(100, Math.max(8, (d.totalSpent / maxDowSpend) * 100));
-              return (
-                <div key={d.dayIndex} className={`dues-dow-col ${d.isPeak ? "peak" : ""}`}>
-                  <div className="dues-dow-amount-label">${d.totalSpent > 0 ? d.totalSpent.toFixed(0) : "0"}</div>
-
-                  <div className="dues-dow-bar-track">
-                    <div
-                      className={`dues-dow-bar-fill ${d.isPeak ? "peak" : ""}`}
-                      style={{ height: `${heightPct}%` }}
-                    />
-                  </div>
-
-                  <div className="dues-dow-day-label">
-                    <span>{d.dayName}</span>
-                    {d.isPeak && <span className="dues-dow-peak-dot" aria-hidden="true" />}
-                  </div>
-
-                  <div className="dues-dow-meta-label">{d.count > 0 ? `${d.count} tx` : "0"}</div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* ── TOP OUTFLOWS ── */}
-      {topHorizonExpenses.length > 0 && (
-        <div className="dues-analytics-section">
-          <div className="dues-analytics-sec-head">
-            <h4 className="dues-sec-title">
-              <Award size={15} aria-hidden="true" />
-              <span>Largest Transactions · {horizonTitle}</span>
+      {/* ── 2:1 SPLIT ANALYTICS DESK ── */}
+      <div className="lg-desk">
+        <section className="lg-desk__stream" aria-label="Category expenditure allocation">
+          <div className="lg-stream-head">
+            <h4 className="lg-section-heading">
+              Category Allocation · {horizonTitle}
             </h4>
-            <span className="dues-sec-meta">Top outflows</span>
+            <span className="lg-panel-badge tabular-nums">
+              {horizonCategories.length} {horizonCategories.length === 1 ? "category" : "categories"}
+            </span>
           </div>
 
-          <div className="dues-top-expenses-grid">
-            {topHorizonExpenses.map((exp, rank) => {
-              const cat = EXPENSE_CATEGORIES.find((c) => c.key === exp.category) || {
-                key: "misc",
-                name: "Expense",
-              };
-              const IconComp = getExpenseCategoryIcon(exp.category);
-              return (
-                <div key={exp.id} className="dues-top-exp-card">
-                  <div className="dues-top-rank-badge">#{rank + 1}</div>
+          {horizonTotal > 0 && horizonCategories.length > 0 && (
+            <div className="dues-cat-multi-track-wrapper">
+              <div className="dues-cat-multi-track" title="Proportional spending by category">
+                {horizonCategories.map((cat) => (
+                  <div
+                    key={cat.category}
+                    className="dues-cat-multi-segment"
+                    data-cat={cat.category}
+                    style={{ width: `${Math.max(2, cat.percentage)}%` }}
+                    title={`${cat.name}: $${cat.totalSpent.toFixed(0)} (${cat.percentage}%)`}
+                  />
+                ))}
+              </div>
 
-                  <div className="dues-today-icon-badge" data-cat={cat.key}>
-                    <IconComp size={15} strokeWidth={2.2} aria-hidden="true" />
-                  </div>
-
-                  <div className="dues-top-exp-info">
-                    <span className="dues-top-exp-note">{exp.note}</span>
-                    <span className="dues-top-exp-date">
-                      {exp.date} {exp.time ? `· ${exp.time}` : ""} · {cat.name}
+              <div className="dues-cat-legend-row">
+                {horizonCategories.map((cat) => (
+                  <div key={cat.category} className="dues-cat-legend-item">
+                    <span className="dues-cat-legend-dot" data-cat={cat.category} />
+                    <span className="dues-cat-legend-name">{cat.name}:</span>
+                    <span className="dues-cat-legend-val">
+                      ${cat.totalSpent.toFixed(2)} ({cat.percentage}%)
                     </span>
                   </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-                  <div className="dues-top-exp-amount">${Number(exp.amount).toFixed(2)}</div>
-                </div>
-              );
-            })}
+          {horizonCategories.length === 0 ? (
+            <div className="dues-analytics-empty-box">
+              <Receipt size={24} aria-hidden="true" />
+              <span>No expenses logged in this selected horizon.</span>
+            </div>
+          ) : (
+            <div className="dues-cat-cards-grid">
+              {horizonCategories.map((cat, idx) => {
+                const IconComp = getExpenseCategoryIcon(cat.category);
+                const isTop = idx === 0;
+                return (
+                  <div
+                    key={cat.category}
+                    className={`dues-cat-stat-card ${isTop ? "dues-cat-stat-card--top" : ""}`}
+                  >
+                    <div className="dues-cat-card-top">
+                      <div className="dues-today-icon-badge" data-cat={cat.category}>
+                        <IconComp size={15} strokeWidth={2.2} aria-hidden="true" />
+                      </div>
+
+                      <div className="dues-cat-card-title-wrap">
+                        <span className="dues-cat-card-name">{cat.name}</span>
+                        <span className="dues-cat-card-pct">{cat.percentage}% of total</span>
+                      </div>
+
+                      {isTop && (
+                        <span className="dues-top-cat-pill">
+                          <Flame size={10} strokeWidth={2.5} aria-hidden="true" /> Top spend
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="dues-cat-card-amount">
+                      ${cat.totalSpent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+
+                    <div className="dues-cat-micro-track">
+                      <div
+                        className="dues-cat-micro-fill"
+                        data-cat={cat.category}
+                        style={{ width: `${Math.max(3, cat.percentage)}%` }}
+                      />
+                    </div>
+
+                    <div className="dues-cat-card-footer">
+                      <span className="dues-cat-card-footer-item">
+                        {cat.count} {cat.count === 1 ? "entry" : "entries"}
+                      </span>
+                      <span className="dues-cat-card-footer-item">avg ${cat.average.toFixed(2)}/entry</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="lg-desk__side" aria-label="Day of week pattern and top outflows">
+          <div className="lg-stream-head">
+            <h4 className="lg-section-subheading">Spending by Day of Week</h4>
+            {peakDay && peakDay.totalSpent > 0 && (
+              <span className="dues-peak-day-badge">
+                Peak: {peakDay.dayName} (${peakDay.totalSpent.toFixed(0)})
+              </span>
+            )}
           </div>
-        </div>
-      )}
+
+          <div className="dues-dow-chart-card">
+            <div className="dues-dow-bars-container">
+              {analytics.dayOfWeek.map((d) => {
+                const heightPct = Math.min(100, Math.max(8, (d.totalSpent / maxDowSpend) * 100));
+                return (
+                  <div key={d.dayIndex} className={`dues-dow-col ${d.isPeak ? "peak" : ""}`}>
+                    <div className="dues-dow-amount-label">${d.totalSpent > 0 ? d.totalSpent.toFixed(0) : "0"}</div>
+
+                    <div className="dues-dow-bar-track">
+                      <div
+                        className={`dues-dow-bar-fill ${d.isPeak ? "peak" : ""}`}
+                        style={{ height: `${heightPct}%` }}
+                      />
+                    </div>
+
+                    <div className="dues-dow-day-label">
+                      <span>{d.dayName}</span>
+                    </div>
+
+                    <div className="dues-dow-meta-label">{d.count > 0 ? `${d.count} tx` : "0"}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {topHorizonExpenses.length > 0 && (
+            <div className="lg-statement-block">
+              <div className="lg-stream-head">
+                <h4 className="lg-section-subheading">Largest Transactions · {horizonTitle}</h4>
+                <span className="lg-panel-badge">Top outflows</span>
+              </div>
+
+              <div className="dues-top-expenses-grid">
+                {topHorizonExpenses.map((exp, rank) => {
+                  const cat = EXPENSE_CATEGORIES.find((c) => c.key === exp.category) || {
+                    key: "misc",
+                    name: "Expense",
+                  };
+                  const IconComp = getExpenseCategoryIcon(exp.category);
+                  return (
+                    <div key={exp.id} className="dues-top-exp-card">
+                      <div className="dues-top-rank-badge">#{rank + 1}</div>
+
+                      <div className="dues-today-icon-badge" data-cat={cat.key}>
+                        <IconComp size={15} strokeWidth={2.2} aria-hidden="true" />
+                      </div>
+
+                      <div className="dues-top-exp-info">
+                        <span className="dues-top-exp-note">{exp.note}</span>
+                        <span className="dues-top-exp-date">
+                          {exp.date} {exp.time ? `· ${exp.time}` : ""} · {cat.name}
+                        </span>
+                      </div>
+
+                      <div className="dues-top-exp-amount">${Number(exp.amount).toFixed(2)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 };

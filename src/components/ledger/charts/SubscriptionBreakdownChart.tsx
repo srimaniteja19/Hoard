@@ -120,7 +120,7 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
     <section className="lg-panel lg-chart-panel" aria-label="Recurring burn distribution">
       <div className="lg-panel-head">
         <div className="lg-panel-title-wrap">
-          <Repeat size={15} strokeWidth={2} style={{ color: "var(--violet)" }} aria-hidden="true" />
+          <Repeat size={15} strokeWidth={2} aria-hidden="true" />
           <h3>Recurring Burn Ring</h3>
         </div>
         <div className="lg-panel-actions">

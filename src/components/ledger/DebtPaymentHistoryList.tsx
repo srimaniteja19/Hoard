@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { FinancialDebtPaymentRow, FinancialDebtRow } from "@/lib/ledger/types";
 import { formatCurrency } from "@/lib/ledger/formatters";
-import { History, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 interface DebtPaymentHistoryListProps {
   payments: FinancialDebtPaymentRow[];
@@ -56,12 +56,9 @@ export const DebtPaymentHistoryList: React.FC<DebtPaymentHistoryListProps> = ({
   };
 
   return (
-    <section className="lg-panel" aria-label="Debt payment history">
-      <div className="lg-panel-header">
-        <div className="lg-panel-title-wrap">
-          <History size={15} strokeWidth={2} aria-hidden="true" />
-          <h3 className="lg-panel-title">Payment Audit Log</h3>
-        </div>
+    <section className="lg-book-root" aria-label="Debt payment history">
+      <div className="lg-band-head">
+        <h3 className="lg-band-head__title">Payment Audit Log</h3>
         <div className="lg-panel-actions">
           {debts.length > 1 && (
             <select
@@ -79,14 +76,16 @@ export const DebtPaymentHistoryList: React.FC<DebtPaymentHistoryListProps> = ({
             </select>
           )}
           <span className="lg-panel-badge tabular-nums">
-            {filteredPayments.length} entry{filteredPayments.length === 1 ? "" : " entries"}
+            {filteredPayments.length} {filteredPayments.length === 1 ? "entry" : "entries"}
           </span>
         </div>
       </div>
 
       {filteredPayments.length === 0 ? (
-        <div className="lg-empty-inline">
-          No recorded payments yet. Use a debt card&apos;s payment drawer to log principal or interest payments.
+        <div className="lg-band-body">
+          <div className="lg-empty-inline">
+            No recorded payments yet. Use a liability card&apos;s payment drawer to log principal or interest payments.
+          </div>
         </div>
       ) : (
         <>
@@ -97,29 +96,29 @@ export const DebtPaymentHistoryList: React.FC<DebtPaymentHistoryListProps> = ({
             </div>
             <div>
               <span>Principal Cleared</span>
-              <strong style={{ color: "var(--mint)" }}>
+              <strong className="is-pos">
                 {formatCurrency(totals.principal, 2, currency)}
               </strong>
             </div>
             <div>
               <span>Interest Paid</span>
-              <strong style={{ color: "var(--pink)" }}>
+              <strong className="is-neg">
                 {formatCurrency(totals.interest, 2, currency)}
               </strong>
             </div>
           </div>
 
-          <div className="lg-table-wrap">
-            <table className="lg-table tabular-nums">
+          <div className="lg-stream-table-wrap">
+            <table className="lg-stream-table tabular-nums">
               <thead>
                 <tr>
                   <th>Date</th>
                   <th>Account</th>
-                  <th>Note</th>
-                  <th>Amount</th>
-                  <th>Principal</th>
-                  <th>Interest</th>
-                  <th>Balance After</th>
+                  <th className="lg-col-hide-sm">Note</th>
+                  <th className="lg-col-right">Amount</th>
+                  <th className="lg-col-right lg-col-hide-sm">Principal</th>
+                  <th className="lg-col-right lg-col-hide-sm">Interest</th>
+                  <th className="lg-col-right lg-col-hide-sm">Balance After</th>
                   {onDeletePayment && <th className="lg-table-col-actions">Revert</th>}
                 </tr>
               </thead>
@@ -132,21 +131,28 @@ export const DebtPaymentHistoryList: React.FC<DebtPaymentHistoryListProps> = ({
                   });
                   return (
                     <tr key={p.id}>
-                      <td>{formattedDate}</td>
+                      <td className="lg-mono-cell">{formattedDate}</td>
                       <td>
-                        <strong>{p.debtName}</strong>
+                        <div className="lg-stream-entry-name">{p.debtName}</div>
+                        <div className="lg-stream-entry-mobile-meta">
+                          <span>{formatCurrency(p.principalPortion, 0, formattedCurrency)} prin</span>
+                          <span>·</span>
+                          <span>{formatCurrency(p.interestPortion, 0, formattedCurrency)} int</span>
+                        </div>
                       </td>
-                      <td className="lg-table-muted">{p.label || "Payment"}</td>
-                      <td>
-                        <strong>{formatCurrency(p.amount, 2, formattedCurrency)}</strong>
+                      <td className="lg-table-muted lg-col-hide-sm">{p.label || "Payment"}</td>
+                      <td className="lg-col-right lg-mono-cell">
+                        {formatCurrency(p.amount, 2, formattedCurrency)}
                       </td>
-                      <td style={{ color: "var(--mint)" }}>
+                      <td className="lg-col-right lg-mono-cell lg-col-hide-sm is-pos">
                         {formatCurrency(p.principalPortion, 2, formattedCurrency)}
                       </td>
-                      <td style={{ color: "var(--pink)" }}>
+                      <td className="lg-col-right lg-mono-cell lg-col-hide-sm is-neg">
                         {formatCurrency(p.interestPortion, 2, formattedCurrency)}
                       </td>
-                      <td>{formatCurrency(p.remainingBalance, 2, formattedCurrency)}</td>
+                      <td className="lg-col-right lg-mono-cell lg-col-hide-sm">
+                        {formatCurrency(p.remainingBalance, 2, formattedCurrency)}
+                      </td>
                       {onDeletePayment && (
                         <td className="lg-table-col-actions">
                           {confirmDeleteId === p.id ? (

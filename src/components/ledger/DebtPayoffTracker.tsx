@@ -26,7 +26,6 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  SlidersHorizontal,
   Snowflake,
   Trash2,
   Wallet,
@@ -237,13 +236,13 @@ const PaymentPanel: React.FC<PaymentPanelProps> = ({ debt, currency, onPaymentSu
         <div className="debt-pay-split tabular-nums">
           <span>
             Interest:{" "}
-            <strong style={{ color: "var(--pink)" }}>
+            <strong className="is-neg">
               {formatCurrency(splitPreview.interestPortion, 2, curr)}
             </strong>
           </span>
           <span>
             Principal:{" "}
-            <strong style={{ color: "var(--mint)" }}>
+            <strong className="is-pos">
               {formatCurrency(splitPreview.principalReduction, 2, curr)}
             </strong>
           </span>
@@ -369,9 +368,9 @@ export const DebtPayoffTracker: React.FC<DebtPayoffTrackerProps> = ({
   const totalDebtBalance = activeDebts.reduce((sum, d) => sum + (d.balance || 0), 0);
 
   return (
-    <div className="sub-tracker-container">
-      {/* Toolbar & Strategy Switcher */}
-      <div className="sub-toolbar">
+    <div className="lg-book-root">
+      {/* Flush Strategy Switcher & Intake Subbar */}
+      <div className="lg-subbar">
         <div className="sub-toolbar-group">
           <div className="lg-segmented" role="group" aria-label="Debt payoff strategy">
             <button
@@ -413,9 +412,11 @@ export const DebtPayoffTracker: React.FC<DebtPayoffTrackerProps> = ({
       </div>
 
       {actionError && (
-        <div className="lg-inline-banner lg-inline-banner-error" role="alert">
-          <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
-          <span>{actionError}</span>
+        <div className="ledger-alert-banner is-error" role="alert">
+          <div className="ledger-alert-banner__left">
+            <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
+            <span>{actionError}</span>
+          </div>
           <button
             type="button"
             className="lg-inline-banner-dismiss"
@@ -426,28 +427,38 @@ export const DebtPayoffTracker: React.FC<DebtPayoffTrackerProps> = ({
         </div>
       )}
 
-      {/* Monthly Obligation & Interest Burn Banner */}
+      {/* Monthly Obligation & Interest Burn Broadsheet Hero */}
       <DebtObligationBanner debts={debts} currency={currency} cycleVersion={cycleVersion} />
 
-      {/* Simulator + Amortization Chart */}
+      {/* 2:1 Split Amortization Curve & Reversed Simulator Desk */}
       {activeDebts.length > 0 && (
-        <div className="debt-sim-grid">
-          <section className="lg-panel">
-            <div className="lg-panel-header">
-              <div className="lg-panel-title-wrap">
-                <SlidersHorizontal size={15} strokeWidth={2} aria-hidden="true" />
-                <h3 className="lg-panel-title">Accelerated Payoff Simulator</h3>
-              </div>
-              <span className="lg-panel-badge">{strategy}</span>
-            </div>
+        <div className="lg-desk">
+          <div className="lg-desk__stream lg-desk__stream--flush">
+            <DebtAmortizationChart
+              debts={debts}
+              activeStrategy={strategy}
+              extraPayment={extraPayment}
+              oneTimeLumpSum={oneTimeLumpSum}
+              currency={currency}
+            />
+          </div>
 
-            <div className="debt-sim-controls">
-              <div className="inv-sim-field">
-                <div className="inv-sim-field-head">
-                  <label htmlFor="debt-extra-monthly">Extra Monthly Attack</label>
-                  <span className="tabular-nums">
-                    +{formatCurrency(extraPayment, 2, currency)}/mo
-                  </span>
+          <aside className="lg-inspector" aria-label="Accelerated debt payoff simulator">
+            <div className="lg-inspector__top">
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
+                <h3 className="lg-inspector__title">Accelerated Payoff Simulator</h3>
+                <span className="lg-pill">{strategy}</span>
+              </div>
+              <p className="lg-inspector__desc">
+                Apply an extra monthly payment or lump-sum attack to model interest eliminated under {strategy.toLowerCase()} ordering.
+              </p>
+
+              <div className="lg-inspector-box">
+                <div className="lg-inspector-box__head">
+                  <label htmlFor="debt-extra-monthly">EXTRA MONTHLY ATTACK</label>
+                  <strong className="tabular-nums">
+                    +{formatCurrency(extraPayment, 0, currency)}/mo
+                  </strong>
                 </div>
                 <input
                   id="debt-extra-monthly"
@@ -457,16 +468,16 @@ export const DebtPayoffTracker: React.FC<DebtPayoffTrackerProps> = ({
                   step={25}
                   value={extraPayment}
                   onChange={(e) => setExtraPayment(Number(e.target.value))}
-                  className="lg-range"
+                  className="lg-inspector-range"
                 />
               </div>
 
-              <div className="inv-sim-field">
-                <div className="inv-sim-field-head">
-                  <label htmlFor="debt-lump-sum">One-Time Lump Sum</label>
-                  <span className="tabular-nums">
-                    {formatCurrency(oneTimeLumpSum, 2, currency)}
-                  </span>
+              <div className="lg-inspector-box">
+                <div className="lg-inspector-box__head">
+                  <label htmlFor="debt-lump-sum">ONE-TIME LUMP SUM</label>
+                  <strong className="tabular-nums">
+                    {formatCurrency(oneTimeLumpSum, 0, currency)}
+                  </strong>
                 </div>
                 <input
                   id="debt-lump-sum"
@@ -476,63 +487,46 @@ export const DebtPayoffTracker: React.FC<DebtPayoffTrackerProps> = ({
                   value={oneTimeLumpSum || ""}
                   placeholder="0"
                   onChange={(e) => setOneTimeLumpSum(Math.max(0, Number(e.target.value) || 0))}
-                  className="lg-input lg-input-sm tabular-nums"
+                  className="lg-input lg-input-sm lg-input--ink tabular-nums"
                 />
               </div>
             </div>
 
-            <div className="debt-sim-results tabular-nums">
-              <div className="debt-sim-stat">
-                <span>Debt-Free Horizon</span>
-                <strong>{formatMonthsHorizon(acceleratedSim.monthsToPayoff)}</strong>
-                <small>
-                  {acceleratedSim.monthsSavedVsMinimums > 0
-                    ? `${acceleratedSim.monthsSavedVsMinimums} mo sooner than minimum`
-                    : `Date: ${acceleratedSim.debtFreeDate}`}
-                </small>
+            <div className="lg-inspector-readout tabular-nums">
+              <span className="lg-inspector-readout__label">DEBT-FREE HORIZON</span>
+              <div className="lg-inspector-readout__val">
+                {formatMonthsHorizon(acceleratedSim.monthsToPayoff)}
               </div>
-              <div className="debt-sim-stat">
-                <span>Total Interest</span>
-                <strong style={{ color: "var(--pink)" }}>
-                  {formatCurrency(acceleratedSim.totalInterestPaid, 2, currency)}
-                </strong>
-                <small>
-                  vs {formatCurrency(baselineSim.totalInterestPaid, 2, currency)} baseline
-                </small>
+              <div className="lg-inspector-readout__meta">
+                {acceleratedSim.monthsSavedVsMinimums > 0
+                  ? `${acceleratedSim.monthsSavedVsMinimums} mo sooner than minimum`
+                  : `Target payoff: ${acceleratedSim.debtFreeDate}`}
               </div>
-              <div className="debt-sim-stat">
-                <span>Interest Saved</span>
-                <strong style={{ color: "var(--mint)" }}>
-                  {formatCurrency(acceleratedSim.interestSavedVsMinimums, 2, currency)}
-                </strong>
-                <small>Payoff: {acceleratedSim.debtFreeDate}</small>
+              <div className="lg-inspector-debt-impact">
+                <span className="lg-rev-neg">
+                  Total interest: {formatCurrency(acceleratedSim.totalInterestPaid, 0, currency)} (vs{" "}
+                  {formatCurrency(baselineSim.totalInterestPaid, 0, currency)} min)
+                </span>
+                <span className="lg-rev-pos">
+                  Interest saved: {formatCurrency(acceleratedSim.interestSavedVsMinimums, 0, currency)} · Free{" "}
+                  {acceleratedSim.debtFreeDate}
+                </span>
               </div>
             </div>
-          </section>
-
-          <DebtAmortizationChart
-            debts={debts}
-            activeStrategy={strategy}
-            extraPayment={extraPayment}
-            oneTimeLumpSum={oneTimeLumpSum}
-            currency={currency}
-          />
+          </aside>
         </div>
       )}
 
-      {/* Active Debt Accounts */}
-      <section className="lg-panel">
-        <div className="lg-panel-header">
-          <div className="lg-panel-title-wrap">
-            <CreditCard size={15} strokeWidth={2} aria-hidden="true" />
-            <h3 className="lg-panel-title">Active Liabilities</h3>
-          </div>
-          <span className="lg-panel-badge tabular-nums">
-            {activeDebts.length} active · {formatCurrency(totalDebtBalance, 2, currency)} balance
-          </span>
-        </div>
+      {/* Active Debt Accounts Head */}
+      <div className="lg-band-head">
+        <h3 className="lg-band-head__title">Active Liabilities</h3>
+        <span className="lg-panel-badge tabular-nums">
+          {activeDebts.length} active · {formatCurrency(totalDebtBalance, 2, currency)} balance
+        </span>
+      </div>
 
-        {activeDebts.length === 0 ? (
+      {activeDebts.length === 0 ? (
+        <div className="lg-folio-empty-pad">
           <div className="lg-empty-state">
             <CreditCard size={24} strokeWidth={1.75} aria-hidden="true" />
             <p className="lg-empty-title">No active debts recorded</p>
@@ -544,164 +538,157 @@ export const DebtPayoffTracker: React.FC<DebtPayoffTrackerProps> = ({
               Add First Debt
             </button>
           </div>
-        ) : (
-          <div className="debt-cards-grid">
-            {activeDebts.map((debt) => {
-              const Icon = getDebtTypeIcon(debt.debtType);
-              const toneVar = getCategoryToneVar(debt.debtType);
-              const curr = currency;
-              const orig =
-                debt.originalPrincipal && debt.originalPrincipal > debt.balance
-                  ? debt.originalPrincipal
-                  : debt.balance;
-              const paidPct =
-                orig > 0 ? Math.max(0, Math.min(100, Math.round(((orig - debt.balance) / orig) * 100))) : 0;
-              const monthlyInterest = (debt.balance * ((debt.interestRate || 0) / 100)) / 12;
-              const isPayOpen = openPaymentId === debt.id;
+        </div>
+      ) : (
+        <div className="lg-folio-grid">
+          {activeDebts.map((debt) => {
+            const Icon = getDebtTypeIcon(debt.debtType);
+            const toneVar = getCategoryToneVar(debt.debtType);
+            const curr = currency;
+            const orig =
+              debt.originalPrincipal && debt.originalPrincipal > debt.balance
+                ? debt.originalPrincipal
+                : debt.balance;
+            const paidPct =
+              orig > 0 ? Math.max(0, Math.min(100, Math.round(((orig - debt.balance) / orig) * 100))) : 0;
+            const monthlyInterest = (debt.balance * ((debt.interestRate || 0) / 100)) / 12;
+            const isPayOpen = openPaymentId === debt.id;
 
-              return (
-                <article
-                  key={debt.id}
-                  className="debt-card"
-                  style={{ "--card-accent": toneVar } as React.CSSProperties}
-                >
-                  <div className="sub-card-top">
-                    <div className="sub-card-identity">
-                      <span
-                        className="lg-icon-badge lg-icon-badge-lg"
-                        style={{
-                          borderColor: `color-mix(in srgb, ${toneVar} 45%, var(--border-ink))`,
-                          backgroundColor: `color-mix(in srgb, ${toneVar} 14%, var(--card))`,
-                          color: "var(--ink)",
-                        }}
-                      >
-                        <Icon size={16} strokeWidth={2} aria-hidden="true" />
-                      </span>
-                      <div className="sub-card-title-group">
-                        <div className="sub-card-name">{debt.name}</div>
-                        <div className="sub-card-meta">
-                          <span>{DEBT_TYPE_LABELS[debt.debtType] || debt.debtType}</span>
-                          {debt.lender && <span>· {debt.lender}</span>}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="sub-card-amount-wrap tabular-nums">
-                      <div className="sub-card-amount">{formatCurrency(debt.balance, 2, curr)}</div>
-                      <div className="sub-card-cadence">
-                        {(debt.interestRate || 0).toFixed(2)}% APR
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="debt-progress-row tabular-nums">
-                    <div className="debt-progress-meta">
-                      <span>Paid down {paidPct}%</span>
-                      <span>
-                        Min {formatCurrency(debt.minPayment || 0, 2, curr)}/mo ·{" "}
-                        {formatCurrency(monthlyInterest, 2, curr)} interest/mo
-                      </span>
-                    </div>
-                    <div className="inv-bar-track" aria-hidden="true">
-                      <div
-                        className="inv-bar-fill"
-                        style={{ width: `${Math.max(3, paidPct)}%`, backgroundColor: toneVar }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="sub-card-badges">
-                    <span className="lg-pill">Due Day {debt.dueDay || 1}</span>
-                    {debt.targetPayment != null && debt.targetPayment > 0 && (
-                      <span className="lg-pill lg-pill-cyan tabular-nums">
-                        Target {formatCurrency(debt.targetPayment, 2, curr)}/mo
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="sub-card-actions">
-                    <button
-                      type="button"
-                      className={`btn-ledger btn-ledger-sm ${
-                        isPayOpen ? "btn-ledger-secondary" : "btn-ledger-primary"
-                      }`}
-                      onClick={() => {
-                        playSound.click();
-                        setOpenPaymentId(isPayOpen ? null : debt.id);
+            return (
+              <article key={debt.id} className="lg-folio-cell">
+                <div className="sub-card-top">
+                  <div className="sub-card-identity">
+                    <span
+                      className="lg-icon-badge lg-icon-badge-lg"
+                      style={{
+                        borderColor: `color-mix(in srgb, ${toneVar} 45%, var(--border-ink))`,
+                        backgroundColor: `color-mix(in srgb, ${toneVar} 20%, var(--card))`,
+                        color: "var(--ink)",
                       }}
                     >
-                      <Wallet size={13} strokeWidth={2} aria-hidden="true" />
-                      {isPayOpen ? "Hide Payment" : "Log Payment"}
-                    </button>
-
-                    <div className="sub-card-icon-actions">
-                      <button
-                        type="button"
-                        className="btn-ledger-icon"
-                        disabled={busyId === debt.id}
-                        title="Mark debt paid off"
-                        aria-label={`Mark ${debt.name} paid off`}
-                        onClick={() => handleMarkPaid(debt)}
-                      >
-                        <CheckCircle2 size={14} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ledger-icon"
-                        title="Edit debt"
-                        aria-label={`Edit ${debt.name}`}
-                        onClick={() => {
-                          playSound.click();
-                          onEditDebt(debt);
-                        }}
-                      >
-                        <Pencil size={14} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ledger-icon btn-ledger-icon-danger"
-                        disabled={busyId === debt.id}
-                        title="Delete debt"
-                        aria-label={`Delete ${debt.name}`}
-                        onClick={() => handleDeleteDebt(debt)}
-                      >
-                        <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-                      </button>
+                      <Icon size={16} strokeWidth={2} aria-hidden="true" />
+                    </span>
+                    <div className="sub-card-title-group">
+                      <div className="sub-card-name">{debt.name}</div>
+                      <div className="sub-card-meta">
+                        <span>{DEBT_TYPE_LABELS[debt.debtType] || debt.debtType}</span>
+                        {debt.lender && <span>· {debt.lender}</span>}
+                      </div>
                     </div>
                   </div>
 
-                  {isPayOpen && (
-                    <PaymentPanel
-                      debt={debt}
-                      currency={curr}
-                      onPaymentSuccess={(payment, updatedDebt) => {
-                        setCycleVersion((v) => v + 1);
-                        if (onPaymentCreated) {
-                          onPaymentCreated(payment, updatedDebt);
-                        } else {
-                          onUpdateDebt(updatedDebt);
-                        }
-                        if (updatedDebt.isPaidOff) {
-                          setOpenPaymentId(null);
-                        }
-                      }}
+                  <div className="sub-card-amount-wrap tabular-nums">
+                    <div className="sub-card-amount">{formatCurrency(debt.balance, 2, curr)}</div>
+                    <div className="sub-card-cadence">
+                      {(debt.interestRate || 0).toFixed(2)}% APR
+                    </div>
+                  </div>
+                </div>
+
+                <div className="debt-progress-row tabular-nums">
+                  <div className="debt-progress-meta">
+                    <span>Paid down {paidPct}%</span>
+                    <span>
+                      Min {formatCurrency(debt.minPayment || 0, 2, curr)}/mo ·{" "}
+                      {formatCurrency(monthlyInterest, 2, curr)} interest/mo
+                    </span>
+                  </div>
+                  <div className="inv-bar-track" aria-hidden="true">
+                    <div
+                      className="inv-bar-fill"
+                      style={{ width: `${Math.max(3, paidPct)}%`, backgroundColor: toneVar }}
                     />
+                  </div>
+                </div>
+
+                <div className="sub-card-badges">
+                  <span className="lg-pill">Due Day {debt.dueDay || 1}</span>
+                  {debt.targetPayment != null && debt.targetPayment > 0 && (
+                    <span className="lg-pill lg-pill-cyan tabular-nums">
+                      Target {formatCurrency(debt.targetPayment, 2, curr)}/mo
+                    </span>
                   )}
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                </div>
+
+                <div className="sub-card-actions">
+                  <button
+                    type="button"
+                    className={`btn-ledger btn-ledger-sm ${
+                      isPayOpen ? "btn-ledger-secondary" : "btn-ledger-primary"
+                    }`}
+                    onClick={() => {
+                      playSound.click();
+                      setOpenPaymentId(isPayOpen ? null : debt.id);
+                    }}
+                  >
+                    <Wallet size={13} strokeWidth={2} aria-hidden="true" />
+                    {isPayOpen ? "Hide Payment" : "Log Payment"}
+                  </button>
+
+                  <div className="sub-card-icon-actions">
+                    <button
+                      type="button"
+                      className="btn-ledger-icon"
+                      disabled={busyId === debt.id}
+                      title="Mark debt paid off"
+                      aria-label={`Mark ${debt.name} paid off`}
+                      onClick={() => handleMarkPaid(debt)}
+                    >
+                      <CheckCircle2 size={14} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ledger-icon"
+                      title="Edit debt"
+                      aria-label={`Edit ${debt.name}`}
+                      onClick={() => {
+                        playSound.click();
+                        onEditDebt(debt);
+                      }}
+                    >
+                      <Pencil size={14} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ledger-icon btn-ledger-icon-danger"
+                      disabled={busyId === debt.id}
+                      title="Delete debt"
+                      aria-label={`Delete ${debt.name}`}
+                      onClick={() => handleDeleteDebt(debt)}
+                    >
+                      <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                {isPayOpen && (
+                  <PaymentPanel
+                    debt={debt}
+                    currency={curr}
+                    onPaymentSuccess={(payment, updatedDebt) => {
+                      setCycleVersion((v) => v + 1);
+                      if (onPaymentCreated) {
+                        onPaymentCreated(payment, updatedDebt);
+                      } else {
+                        onUpdateDebt(updatedDebt);
+                      }
+                      if (updatedDebt.isPaidOff) {
+                        setOpenPaymentId(null);
+                      }
+                    }}
+                  />
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       {/* Paid Off Archive */}
       {paidOffDebts.length > 0 && (
-        <section className="lg-panel">
-          <div className="lg-panel-header">
-            <div className="lg-panel-title-wrap">
-              <CheckCircle2 size={15} strokeWidth={2} aria-hidden="true" />
-              <h3 className="lg-panel-title">Settled Accounts</h3>
-            </div>
+        <section className="lg-book-root" aria-label="Settled debt accounts">
+          <div className="lg-band-head">
+            <h3 className="lg-band-head__title">Settled Accounts</h3>
             <button
               type="button"
               className="btn-ledger btn-ledger-secondary btn-ledger-xs"
@@ -712,38 +699,40 @@ export const DebtPayoffTracker: React.FC<DebtPayoffTrackerProps> = ({
           </div>
 
           {showPaidOff && (
-            <div className="debt-paid-list">
-              {paidOffDebts.map((debt) => (
-                <div key={debt.id} className="debt-paid-row">
-                  <div>
-                    <strong>{debt.name}</strong>
-                    <span className="lg-table-muted">
-                      {" "}
-                      · Original {formatCurrency(debt.originalPrincipal || 0, 2, currency)}
-                    </span>
+            <div className="lg-band-body">
+              <div className="debt-paid-list">
+                {paidOffDebts.map((debt) => (
+                  <div key={debt.id} className="debt-paid-row">
+                    <div>
+                      <strong>{debt.name}</strong>
+                      <span className="lg-table-muted">
+                        {" "}
+                        · Original {formatCurrency(debt.originalPrincipal || 0, 2, currency)}
+                      </span>
+                    </div>
+                    <div className="sub-card-icon-actions">
+                      <button
+                        type="button"
+                        className="btn-ledger btn-ledger-secondary btn-ledger-xs"
+                        disabled={busyId === debt.id}
+                        onClick={() => handleMarkPaid(debt)}
+                      >
+                        <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+                        Reopen
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ledger-icon btn-ledger-icon-danger"
+                        disabled={busyId === debt.id}
+                        onClick={() => handleDeleteDebt(debt)}
+                        aria-label={`Delete ${debt.name}`}
+                      >
+                        <Trash2 size={13} strokeWidth={2} aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="sub-card-icon-actions">
-                    <button
-                      type="button"
-                      className="btn-ledger btn-ledger-secondary btn-ledger-xs"
-                      disabled={busyId === debt.id}
-                      onClick={() => handleMarkPaid(debt)}
-                    >
-                      <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
-                      Reopen
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-ledger-icon btn-ledger-icon-danger"
-                      disabled={busyId === debt.id}
-                      onClick={() => handleDeleteDebt(debt)}
-                      aria-label={`Delete ${debt.name}`}
-                    >
-                      <Trash2 size={13} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           )}
         </section>

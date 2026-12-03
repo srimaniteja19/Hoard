@@ -161,9 +161,19 @@ export const RecurringInvestmentsTracker: React.FC<RecurringInvestmentsTrackerPr
   };
 
   return (
-    <div className="sub-tracker-container">
-      {/* Toolbar */}
-      <div className="sub-toolbar">
+    <div className="lg-book-root">
+      {/* Realtime Analytics Hero & Split Compounding Desk */}
+      <InvestmentRealtimeAnalysis
+        investments={investments}
+        currency={currency}
+        onAddInvestment={() => {
+          playSound.click();
+          onAddInvestment();
+        }}
+      />
+
+      {/* Flush Filter Subbar */}
+      <div className="lg-subbar">
         <div className="sub-toolbar-group">
           <div className="lg-segmented" role="group" aria-label="Filter investments by status">
             {(["ALL", "ACTIVE", "PAUSED"] as const).map((status) => (
@@ -207,23 +217,30 @@ export const RecurringInvestmentsTracker: React.FC<RecurringInvestmentsTrackerPr
           )}
         </div>
 
-        <button
-          type="button"
-          className="btn-ledger btn-ledger-primary"
-          onClick={() => {
-            playSound.click();
-            onAddInvestment();
-          }}
-        >
-          <Plus size={14} strokeWidth={2} aria-hidden="true" />
-          New SIP / Plan
-        </button>
+        <div className="sub-toolbar-group">
+          <span className="lg-panel-badge tabular-nums">
+            {filteredInvestments.length} shown · {investments.length} total
+          </span>
+          <button
+            type="button"
+            className="btn-ledger btn-ledger-primary"
+            onClick={() => {
+              playSound.click();
+              onAddInvestment();
+            }}
+          >
+            <Plus size={14} strokeWidth={2} aria-hidden="true" />
+            New SIP / Plan
+          </button>
+        </div>
       </div>
 
       {actionError && (
-        <div className="lg-inline-banner lg-inline-banner-error" role="alert">
-          <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
-          <span>{actionError}</span>
+        <div className="ledger-alert-banner is-error" role="alert">
+          <div className="ledger-alert-banner__left">
+            <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
+            <span>{actionError}</span>
+          </div>
           <button
             type="button"
             className="lg-inline-banner-dismiss"
@@ -250,22 +267,17 @@ export const RecurringInvestmentsTracker: React.FC<RecurringInvestmentsTrackerPr
         </div>
       )}
 
-      {/* Realtime Analytics & Compound Simulator */}
-      <InvestmentRealtimeAnalysis investments={investments} currency={currency} />
+      {/* Flush Section Head */}
+      <div className="lg-band-head">
+        <h3 className="lg-band-head__title">Recurring SIP &amp; Contribution Schedule</h3>
+        <span className="lg-panel-badge tabular-nums">
+          {filteredInvestments.length} plans
+        </span>
+      </div>
 
-      {/* Recurring Investment Plans List */}
-      <section className="lg-panel">
-        <div className="lg-panel-header">
-          <div className="lg-panel-title-wrap">
-            <Coins size={15} strokeWidth={2} aria-hidden="true" />
-            <h3 className="lg-panel-title">Recurring SIP & Contribution Schedule</h3>
-          </div>
-          <span className="lg-panel-badge tabular-nums">
-            {filteredInvestments.length} shown · {investments.length} total
-          </span>
-        </div>
-
-        {filteredInvestments.length === 0 ? (
+      {/* Zero-Gap Folio Grid */}
+      {filteredInvestments.length === 0 ? (
+        <div className="lg-folio-empty-pad">
           <div className="lg-empty-state">
             <Coins size={24} strokeWidth={1.75} aria-hidden="true" />
             <p className="lg-empty-title">No recurring investments match your filter</p>
@@ -281,158 +293,157 @@ export const RecurringInvestmentsTracker: React.FC<RecurringInvestmentsTrackerPr
               Add First Plan
             </button>
           </div>
-        ) : (
-          <div className="sub-cards-grid">
-            {filteredInvestments.map((inv) => {
-              const assetKey = (inv.assetType as InvestmentAssetType) || "OTHER";
-              const theme = INVESTMENT_THEMES[assetKey] || INVESTMENT_THEMES.OTHER;
-              const Icon = getInvestmentCategoryIcon(inv.assetType);
-              const toneVar = getCategoryToneVar(inv.assetType);
-              const parsed = parseAccrualNotes(inv.notes);
-              const monthlyEquiv = normalizeInvestmentCadenceToMonthly(
-                inv.amount,
-                inv.cadence as InvestmentCadence
-              );
-              const invCurrency = inv.currency || currency;
-              const isPaused = inv.status === "PAUSED";
-              const nextDateLabel = getNextAccrualDate(inv).toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-              });
+        </div>
+      ) : (
+        <div className="lg-folio-grid">
+          {filteredInvestments.map((inv) => {
+            const assetKey = (inv.assetType as InvestmentAssetType) || "OTHER";
+            const theme = INVESTMENT_THEMES[assetKey] || INVESTMENT_THEMES.OTHER;
+            const Icon = getInvestmentCategoryIcon(inv.assetType);
+            const toneVar = getCategoryToneVar(inv.assetType);
+            const parsed = parseAccrualNotes(inv.notes);
+            const monthlyEquiv = normalizeInvestmentCadenceToMonthly(
+              inv.amount,
+              inv.cadence as InvestmentCadence
+            );
+            const invCurrency = inv.currency || currency;
+            const isPaused = inv.status === "PAUSED";
+            const nextDateLabel = getNextAccrualDate(inv).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+            });
 
-              return (
-                <article
-                  key={inv.id}
-                  className={`sub-card ${isPaused ? "is-paused" : ""}`}
-                  style={{ "--card-accent": toneVar } as React.CSSProperties}
-                >
-                  <div className="sub-card-top">
-                    <div className="sub-card-identity">
-                      <span
-                        className="lg-icon-badge lg-icon-badge-lg"
-                        style={{
-                          borderColor: `color-mix(in srgb, ${toneVar} 45%, var(--border-ink))`,
-                          backgroundColor: `color-mix(in srgb, ${toneVar} 14%, var(--card))`,
-                          color: "var(--ink)",
-                        }}
-                      >
-                        <Icon size={16} strokeWidth={2} aria-hidden="true" />
-                      </span>
-                      <div className="sub-card-title-group">
-                        <div className="sub-card-name">{inv.name}</div>
-                        <div className="sub-card-meta">
-                          <span>{theme.label}</span>
-                          {inv.platform && <span>· {inv.platform}</span>}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="sub-card-amount-wrap tabular-nums">
-                      <div className="sub-card-amount">
-                        {formatCurrency(inv.amount, 2, invCurrency)}
-                      </div>
-                      <div className="sub-card-cadence">
-                        {CADENCE_LABELS[inv.cadence] || inv.cadence}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="inv-card-stats tabular-nums">
-                    <div className="inv-card-stat">
-                      <span>Monthly eq.</span>
-                      <strong>{formatCurrency(monthlyEquiv, 2, invCurrency)}/mo</strong>
-                    </div>
-                    <div className="inv-card-stat">
-                      <span>Corpus</span>
-                      <strong>{formatCurrency(inv.currentValuation || 0, 2, invCurrency)}</strong>
-                    </div>
-                    <div className="inv-card-stat">
-                      <span>Expected CAGR</span>
-                      <strong>{(inv.expectedReturnRate || 0).toFixed(1)}%</strong>
-                    </div>
-                  </div>
-
-                  <div className="sub-card-badges">
-                    <span className={`lg-pill ${isPaused ? "lg-pill-muted" : "lg-pill-mint"}`}>
-                      {isPaused ? "Paused" : "Active"}
+            return (
+              <article
+                key={inv.id}
+                className={`lg-folio-cell ${isPaused ? "is-paused" : ""}`}
+              >
+                <div className="sub-card-top">
+                  <div className="sub-card-identity">
+                    <span
+                      className="lg-icon-badge lg-icon-badge-lg"
+                      style={{
+                        borderColor: `color-mix(in srgb, ${toneVar} 45%, var(--border-ink))`,
+                        backgroundColor: `color-mix(in srgb, ${toneVar} 20%, var(--card))`,
+                        color: "var(--ink)",
+                      }}
+                    >
+                      <Icon size={16} strokeWidth={2} aria-hidden="true" />
                     </span>
-                    {!isPaused && (
-                      <span className="lg-pill lg-pill-cyan">
-                        <RefreshCw size={11} strokeWidth={2} aria-hidden="true" />
-                        Day {inv.investmentDay || 1}
-                        {parsed.lastAccruedMonth ? ` · Last ${parsed.lastAccruedMonth}` : ""}
-                      </span>
-                    )}
-                    <span className="lg-pill">
-                      <Calendar size={11} strokeWidth={2} aria-hidden="true" />
-                      Next: {nextDateLabel}
-                    </span>
-                    {inv.targetAssetId && (
-                      <span className="lg-pill lg-pill-violet">Synced to Net Worth</span>
-                    )}
+                    <div className="sub-card-title-group">
+                      <div className="sub-card-name">{inv.name}</div>
+                      <div className="sub-card-meta">
+                        <span>{theme.label}</span>
+                        {inv.platform && <span>· {inv.platform}</span>}
+                      </div>
+                    </div>
                   </div>
 
-                  {parsed.userNote && (
-                    <p className="sub-card-notes">{parsed.userNote}</p>
+                  <div className="sub-card-amount-wrap tabular-nums">
+                    <div className="sub-card-amount">
+                      {formatCurrency(inv.amount, 2, invCurrency)}
+                    </div>
+                    <div className="sub-card-cadence">
+                      {CADENCE_LABELS[inv.cadence] || inv.cadence}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg-folio-metrics tabular-nums">
+                  <div className="lg-folio-metrics__cell">
+                    <span>Monthly eq.</span>
+                    <strong>{formatCurrency(monthlyEquiv, 2, invCurrency)}/mo</strong>
+                  </div>
+                  <div className="lg-folio-metrics__cell">
+                    <span>Corpus</span>
+                    <strong>{formatCurrency(inv.currentValuation || 0, 2, invCurrency)}</strong>
+                  </div>
+                  <div className="lg-folio-metrics__cell">
+                    <span>Expected CAGR</span>
+                    <strong>{(inv.expectedReturnRate || 0).toFixed(1)}%</strong>
+                  </div>
+                </div>
+
+                <div className="sub-card-badges">
+                  <span className={`lg-pill ${isPaused ? "lg-pill-muted" : "lg-pill-mint"}`}>
+                    {isPaused ? "Paused" : "Active"}
+                  </span>
+                  {!isPaused && (
+                    <span className="lg-pill lg-pill-cyan">
+                      <RefreshCw size={11} strokeWidth={2} aria-hidden="true" />
+                      Day {inv.investmentDay || 1}
+                      {parsed.lastAccruedMonth ? ` · Last ${parsed.lastAccruedMonth}` : ""}
+                    </span>
                   )}
+                  <span className="lg-pill">
+                    <Calendar size={11} strokeWidth={2} aria-hidden="true" />
+                    Next: {nextDateLabel}
+                  </span>
+                  {inv.targetAssetId && (
+                    <span className="lg-pill lg-pill-violet">Synced to Net Worth</span>
+                  )}
+                </div>
 
-                  <div className="sub-card-actions">
+                {parsed.userNote && (
+                  <p className="sub-card-notes">{parsed.userNote}</p>
+                )}
+
+                <div className="sub-card-actions">
+                  <button
+                    type="button"
+                    className="btn-ledger btn-ledger-primary btn-ledger-sm"
+                    onClick={() => handleExecuteSIP(inv)}
+                    disabled={executingId === inv.id}
+                    title="Record one contribution now and sync Net Worth"
+                  >
+                    <Zap size={13} strokeWidth={2} aria-hidden="true" />
+                    {executingId === inv.id ? "Executing…" : "Execute SIP"}
+                  </button>
+
+                  <div className="sub-card-icon-actions">
                     <button
                       type="button"
-                      className="btn-ledger btn-ledger-primary btn-ledger-sm"
-                      onClick={() => handleExecuteSIP(inv)}
-                      disabled={executingId === inv.id}
-                      title="Record one contribution now and sync Net Worth"
+                      className="btn-ledger-icon"
+                      onClick={() => handleTogglePause(inv)}
+                      disabled={togglingId === inv.id}
+                      title={isPaused ? "Resume investment" : "Pause investment"}
+                      aria-label={isPaused ? `Resume ${inv.name}` : `Pause ${inv.name}`}
                     >
-                      <Zap size={13} strokeWidth={2} aria-hidden="true" />
-                      {executingId === inv.id ? "Executing…" : "Execute SIP"}
+                      {isPaused ? (
+                        <Play size={14} strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <Pause size={14} strokeWidth={2} aria-hidden="true" />
+                      )}
                     </button>
-
-                    <div className="sub-card-icon-actions">
-                      <button
-                        type="button"
-                        className="btn-ledger-icon"
-                        onClick={() => handleTogglePause(inv)}
-                        disabled={togglingId === inv.id}
-                        title={isPaused ? "Resume investment" : "Pause investment"}
-                        aria-label={isPaused ? `Resume ${inv.name}` : `Pause ${inv.name}`}
-                      >
-                        {isPaused ? (
-                          <Play size={14} strokeWidth={2} aria-hidden="true" />
-                        ) : (
-                          <Pause size={14} strokeWidth={2} aria-hidden="true" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ledger-icon"
-                        onClick={() => {
-                          playSound.click();
-                          onEditInvestment(inv);
-                        }}
-                        title="Edit plan"
-                        aria-label={`Edit ${inv.name}`}
-                      >
-                        <Pencil size={14} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ledger-icon btn-ledger-icon-danger"
-                        onClick={() => handleDelete(inv)}
-                        disabled={deletingId === inv.id}
-                        title="Delete plan"
-                        aria-label={`Delete ${inv.name}`}
-                      >
-                        <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="btn-ledger-icon"
+                      onClick={() => {
+                        playSound.click();
+                        onEditInvestment(inv);
+                      }}
+                      title="Edit plan"
+                      aria-label={`Edit ${inv.name}`}
+                    >
+                      <Pencil size={14} strokeWidth={2} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ledger-icon btn-ledger-icon-danger"
+                      onClick={() => handleDelete(inv)}
+                      disabled={deletingId === inv.id}
+                      title="Delete plan"
+                      aria-label={`Delete ${inv.name}`}
+                    >
+                      <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                    </button>
                   </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

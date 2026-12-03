@@ -152,10 +152,10 @@ The canonical palette resolves through root CSS custom properties (`--paper`, `-
 
 ## Layout
 
-Hoard uses contiguous `2px`-divided bands rather than floating card grids:
-- **Desktop (`>= 961px`):** Persistent `236px` sticky left proportional spine (navigation + dollar weight bars) paired with a `minmax(0, 1fr)` workspace column, `3`-column hard-ruled Hero Band (`1.3fr 1fr 0.95fr`), full-bleed horizontal Marimekko allocation strip, and a `1.85fr : 1fr` split desk (`Active Ledger Stream` beside the reversed `Live Pacing Inspector`).
-- **Tablet (`<= 1120px` & `<= 960px`):** Split desk stacks vertically, left spine pivots into a sticky horizontal swipeable book ribbon with `48px` minimum tap height, and 4-cell summary strips fold into `2×2` matrices.
-- **Phone (`<= 680px` & `<= 520px`):** Hero plates stack single-column, Marimekko collapses into a continuous `18px` color bar above a `2×3` hard-ruled breakdown grid, ledger tables tuck secondary metadata beneath the entry name, inputs force `16px` sizing to prevent zoom, and modals anchor flush as bottom sheets with safe-area padding.
+Hoard uses contiguous `2px`-divided bands across all 7 books (Overview, Daily, Subscriptions, Investments, Debts, Cash Flow, Net Worth) rather than floating card grids:
+- **Desktop (`>= 961px`):** Persistent `236px` sticky left proportional spine (navigation + dollar weight bars) paired with a `minmax(0, 1fr)` workspace column, `.lg-book-root` flush book container, `.lg-subbar` / `.lg-band-head` structural ribbons, `3`-column or `4`-column hard-ruled Hero Band (`.lg-hero-band`, `.lg-hero-band--4`), full-bleed horizontal Marimekko allocation strip (Overview & Net Worth), `1.85fr : 1fr` split desks (`.lg-desk`) pairing charts/tables beside reversed `var(--ink)` inspectors, and zero-gap `2px`-ruled matrix grids (`.lg-folio-grid`, `.lg-folio-cell`, `.lg-folio-metrics`).
+- **Tablet (`<= 1120px` & `<= 960px`):** Split desk stacks vertically, left spine pivots into a sticky horizontal swipeable book ribbon with `48px` minimum tap height, `4`-column hero strips fold into `2×2` matrices, and `.lg-folio-grid` collapses cleanly to a single column (`<= 860px`).
+- **Phone (`<= 680px` & `<= 520px`):** Hero plates stack single-column, Marimekko collapses into a continuous `18px` color bar above a `2×3` hard-ruled breakdown grid, ledger tables tuck secondary metadata beneath the entry name via `.lg-col-hide-sm`, inputs force `16px` sizing to prevent zoom, and modals anchor flush as bottom sheets with safe-area padding.
 
 ## Elevation & Depth
 

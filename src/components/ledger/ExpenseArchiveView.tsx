@@ -216,11 +216,9 @@ export const ExpenseArchiveView: React.FC<ExpenseArchiveViewProps> = ({
     : `Expense Log · ${preset.replace("_", " ").toLowerCase()}`;
 
   return (
-    <div className="dues-archive-wrap">
-      <div className="dues-archive-top-ribbon">
-        <div className="dues-archive-top-left">
-          <h3 className="dues-archive-heading">{headingLabel}</h3>
-        </div>
+    <div className="lg-book-root">
+      <div className="lg-band-head">
+        <h3 className="lg-band-head__title">{headingLabel}</h3>
 
         <div className="dues-archive-top-right">
           <div className="dues-archive-stat-pill">

@@ -22,8 +22,6 @@ import { getExpenseCategoryIcon } from "./ledgerIcons";
 import {
   Receipt,
   X,
-  TrendingUp,
-  ArrowRight,
   CalendarDays,
   BarChart3,
   Edit2,
@@ -259,9 +257,9 @@ export const DailyExpenseTracker: React.FC<DailyExpenseTrackerProps> = ({
   }, [metrics.spentToday, metrics.baseDailyAllowance]);
 
   return (
-    <div className="dues-wrap">
-      {/* ── SUB-VIEW BAR ── */}
-      <div className="dues-subnav-deck">
+    <div className="lg-book-root">
+      {/* ── FLUSH SUB-VIEW COMMAND BAR ── */}
+      <div className="lg-subbar">
         <div className="dues-subnav-tabs" role="tablist" aria-label="Daily expense views">
           <button
             type="button"
@@ -318,7 +316,6 @@ export const DailyExpenseTracker: React.FC<DailyExpenseTrackerProps> = ({
           >
             Today <b>${analytics.today.total.toFixed(0)}</b>
           </button>
-          <span className="dues-ticker-sep">·</span>
           <button
             type="button"
             onClick={() => {
@@ -329,7 +326,6 @@ export const DailyExpenseTracker: React.FC<DailyExpenseTrackerProps> = ({
           >
             Week <b>${analytics.thisWeek.total.toFixed(0)}</b>
           </button>
-          <span className="dues-ticker-sep">·</span>
           <button
             type="button"
             onClick={() => {
@@ -340,7 +336,6 @@ export const DailyExpenseTracker: React.FC<DailyExpenseTrackerProps> = ({
           >
             Month <b>${analytics.thisMonth.total.toFixed(0)}</b>
           </button>
-          <span className="dues-ticker-sep">·</span>
           <button
             type="button"
             onClick={() => {
@@ -355,8 +350,8 @@ export const DailyExpenseTracker: React.FC<DailyExpenseTrackerProps> = ({
       </div>
 
       {noticeError && (
-        <div className="lg-inline-alert is-error" role="alert">
-          <div className="lg-inline-alert__msg">
+        <div className="ledger-alert-banner is-error" role="alert">
+          <div className="ledger-alert-banner__left">
             <AlertCircle size={15} aria-hidden="true" />
             <span>{noticeError}</span>
           </div>
@@ -374,140 +369,74 @@ export const DailyExpenseTracker: React.FC<DailyExpenseTrackerProps> = ({
       {/* ── CONDITIONAL SUB-VIEWS ── */}
       {activeView === "PACING" && (
         <>
-          {/* ── 1. HERO PACING CARD ── */}
-          <div className="dues-hero-box">
-            <div className="dues-hero-topline">
-              <h3 className="dues-hero-heading">Safe to Spend Today</h3>
-              <span className="dues-hero-day-stat">
-                Day {metrics.currentDay} of {metrics.daysInMonth} · {metrics.daysRemaining} days remaining
+          {/* ── 1. 3-CELL HARD-RULED DAILY HERO BAND ── */}
+          <section className="lg-hero-band" aria-label="Daily allowance and tomorrow impact">
+            <div
+              className={`lg-hero-cell ${
+                metrics.isOverBudgetToday ? "lg-hero-plate--alert" : "lg-hero-plate--orange"
+              }`}
+            >
+              <span className="lg-cell-label">
+                Safe to Spend Today · Day {metrics.currentDay}/{metrics.daysInMonth}
               </span>
-            </div>
-
-            <div className="dues-hero-body">
-              <div className="dues-hero-main">
-                <div className="dues-hero-amount">
-                  <span className="dues-hero-curr">$</span>
-                  <span className="dues-hero-num">{Math.abs(metrics.safeToSpendToday).toFixed(0)}</span>
-                </div>
-
-                <div className="dues-hero-sub">
-                  <div className="dues-hero-sub-line1">
-                    ${metrics.spentToday.toFixed(0)} spent of ${metrics.baseDailyAllowance.toFixed(0)} today
-                  </div>
-                  <div className="dues-hero-sub-line2">
-                    {metrics.isOverBudgetToday
-                      ? "Over today's allowance — excess reduces tomorrow's daily target."
-                      : "Unspent allowance today rolls into tomorrow's remaining days."}
-                  </div>
-                </div>
+              <div className="lg-hero-num tabular-nums">
+                {metrics.isOverBudgetToday ? "−" : ""}${Math.abs(metrics.safeToSpendToday).toFixed(0)}
               </div>
-
-              <div className="dues-hero-meter-wrap">
-                <div className="dues-hero-meter-card">
-                  <div className="dues-hero-meter-head">
-                    <span className="dues-hero-meter-lbl">Today&apos;s pacing</span>
-                    <span className={`dues-hero-meter-badge ${metrics.isOverBudgetToday ? "over" : "safe"}`}>
-                      {metrics.isOverBudgetToday ? "Over budget" : `${100 - pctSpentToday}% left`}
-                    </span>
-                  </div>
-
-                  <div className="dues-hero-progress-track">
-                    <div
-                      className={`dues-hero-progress-fill ${metrics.isOverBudgetToday ? "over" : "safe"}`}
-                      style={{ width: `${pctSpentToday}%` }}
-                    />
-                  </div>
-
-                  <div className="dues-hero-meter-stats">
-                    <div className="dues-meter-stat">
-                      <span className="dues-meter-stat-val">${metrics.spentToday.toFixed(0)}</span>
-                      <span className="dues-meter-stat-lbl">Spent</span>
-                    </div>
-                    <div className="dues-meter-stat-div" />
-                    <div className="dues-meter-stat">
-                      <span className="dues-meter-stat-val">${metrics.baseDailyAllowance.toFixed(0)}</span>
-                      <span className="dues-meter-stat-lbl">Allowance</span>
-                    </div>
-                    <div className="dues-meter-stat-div" />
-                    <div className="dues-meter-stat">
-                      <span className="dues-meter-stat-val">{metrics.daysRemaining}d</span>
-                      <span className="dues-meter-stat-lbl">Cycle left</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="dues-hero-arithmetic">
-              <div className="dues-arith-col">
-                <div className="dues-arith-val">${Math.round(metrics.availablePool).toLocaleString()}</div>
-                <div className="dues-arith-lbl">Available pool</div>
-              </div>
-
-              <div className="dues-arith-op">−</div>
-
-              <div className="dues-arith-col">
-                <div className="dues-arith-val">${Math.round(metrics.committedTotal).toLocaleString()}</div>
-                <div className="dues-arith-lbl">Committed bills</div>
-              </div>
-
-              <div className="dues-arith-op">−</div>
-
-              <div className="dues-arith-col">
-                <div className="dues-arith-val">${Math.round(metrics.spentEarlierInMonth).toLocaleString()}</div>
-                <div className="dues-arith-lbl">Spent earlier</div>
-              </div>
-
-              <div className="dues-arith-op">÷</div>
-
-              <div className="dues-arith-col">
-                <div className="dues-arith-val">{metrics.daysRemaining}</div>
-                <div className="dues-arith-lbl">Days remaining</div>
-              </div>
-
-              <div className="dues-arith-op">=</div>
-
-              <div className="dues-arith-col highlight">
-                <div className="dues-arith-val">${metrics.baseDailyAllowance.toFixed(0)}</div>
-                <div className="dues-arith-lbl">Daily allowance</div>
-              </div>
-            </div>
-          </div>
-
-          {/* ── 2. CONSEQUENCES 2-CARD ROW ── */}
-          <div className="dues-conseq-box">
-            <div className="dues-conseq-col safe">
-              <div className="dues-conseq-head">
-                <div className="dues-conseq-icon-wrap safe">
-                  <TrendingUp size={15} strokeWidth={2.2} aria-hidden="true" />
-                </div>
-                <span className="dues-conseq-kicker">If you spend $0 more today</span>
-                <span className="dues-conseq-pill safe">
-                  +{tomorrowGain > 0 ? `$${tomorrowGain}` : "$0"}/day
+              <div className="lg-cell-foot">
+                <span>
+                  ${metrics.spentToday.toFixed(0)} spent of ${metrics.baseDailyAllowance.toFixed(0)} allowance ·{" "}
+                  {metrics.daysRemaining}d left
                 </span>
               </div>
-
-              <div className="dues-conseq-num safe">${metrics.tomorrowIfZeroSpend.toFixed(0)}</div>
-              <div className="dues-conseq-lbl">Tomorrow&apos;s daily allowance</div>
             </div>
 
-            <div className="dues-conseq-col neutral">
-              <div className="dues-conseq-head">
-                <div className="dues-conseq-icon-wrap neutral">
-                  <ArrowRight size={15} strokeWidth={2.2} aria-hidden="true" />
+            <div className="lg-hero-cell lg-hero-plate--paper">
+              <span className="lg-cell-label">Allowance Equation</span>
+              <div className="lg-hero-equation tabular-nums">
+                <div className="lg-hero-equation__row">
+                  <span>Available Pool</span>
+                  <span>${Math.round(metrics.availablePool).toLocaleString()}</span>
                 </div>
-                <span className="dues-conseq-kicker">If you spend all of today&apos;s allowance</span>
-                <span className="dues-conseq-pill neutral">
-                  {metrics.isOverBudgetToday ? "Budget cut" : "Baseline hold"}
+                <div className="lg-hero-equation__row">
+                  <span>− Committed Bills</span>
+                  <span>${Math.round(metrics.committedTotal).toLocaleString()}</span>
+                </div>
+                <div className="lg-hero-equation__row">
+                  <span>− Spent Earlier</span>
+                  <span>${Math.round(metrics.spentEarlierInMonth).toLocaleString()}</span>
+                </div>
+                <div className="lg-hero-equation__row">
+                  <span>÷ Days Remaining</span>
+                  <span>{metrics.daysRemaining} days</span>
+                </div>
+                <div className="lg-hero-equation__row is-total">
+                  <span>= Daily Allowance</span>
+                  <span>${metrics.baseDailyAllowance.toFixed(0)}/day</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg-hero-cell lg-hero-plate--ink">
+              <span className="lg-cell-label lg-cell-label--accent">Tomorrow Impact</span>
+              <div className="lg-hero-impact-list tabular-nums">
+                <div className="lg-hero-impact-row">
+                  <span>If $0 more today (+${Math.max(0, tomorrowGain)}/d)</span>
+                  <strong>${metrics.tomorrowIfZeroSpend.toFixed(0)}</strong>
+                </div>
+                <div className="lg-hero-impact-row">
+                  <span>If full allowance spent</span>
+                  <strong>${metrics.tomorrowIfFullSpend.toFixed(0)}</strong>
+                </div>
+              </div>
+              <div className="lg-cell-foot">
+                <span>
+                  Today pacing: {pctSpentToday}% used ({metrics.isOverBudgetToday ? "Over limit" : `${100 - pctSpentToday}% buffer`})
                 </span>
               </div>
-
-              <div className="dues-conseq-num max">${metrics.tomorrowIfFullSpend.toFixed(0)}</div>
-              <div className="dues-conseq-lbl">Tomorrow&apos;s daily allowance</div>
             </div>
-          </div>
+          </section>
 
-          {/* ── 3. SPEED LOGGER ── */}
+          {/* ── 2. FLUSH SPEED LOGGER BAND ── */}
           <div className="dues-log-box">
             <div className="dues-log-row">
               <div className="dues-log-amount-wrap">
@@ -524,8 +453,6 @@ export const DailyExpenseTracker: React.FC<DailyExpenseTrackerProps> = ({
                   className="dues-log-input-num"
                 />
               </div>
-
-              <div className="dues-log-divider" />
 
               <input
                 type="text"
@@ -585,197 +512,197 @@ export const DailyExpenseTracker: React.FC<DailyExpenseTrackerProps> = ({
             </div>
           </div>
 
-          {/* ── 4. TODAY FEED ── */}
-          <div className="dues-today-section">
-            <div className="dues-today-header">
-              <h3 className="dues-today-title">Today</h3>
-              <div className="dues-today-line" />
-              <div className="dues-today-meta">
-                <span>
-                  {metrics.todayExpenses.length} {metrics.todayExpenses.length === 1 ? "entry" : "entries"}
-                </span>
-                <span className="dues-today-meta-dot">·</span>
-                <span className="dues-today-meta-spent">${metrics.spentToday.toFixed(0)} spent</span>
-              </div>
-            </div>
-
-            <div className="dues-today-list">
-              {metrics.todayExpenses.length === 0 ? (
-                <div className="dues-today-empty">
-                  <Receipt size={16} strokeWidth={2} aria-hidden="true" />
-                  <span>0 entries logged today. What you don&apos;t spend moves forward.</span>
+          {/* ── 3. SPLIT BROADSHEET: TODAY ENTRIES + BASELINE | MONTH DAY BY DAY ── */}
+          <div className="lg-desk">
+            <section className="lg-desk__stream" aria-label="Today entries and baseline pacing">
+              <div className="dues-today-section">
+                <div className="dues-today-header">
+                  <h3 className="lg-section-heading">Today&apos;s Entries</h3>
+                  <span className="lg-panel-badge tabular-nums">
+                    {metrics.todayExpenses.length} {metrics.todayExpenses.length === 1 ? "entry" : "entries"} · ${metrics.spentToday.toFixed(0)} spent
+                  </span>
                 </div>
-              ) : (
-                metrics.todayExpenses.map((exp) => {
-                  const cat = detectExpenseCategory(exp.note, exp.category);
-                  const IconComp = getExpenseCategoryIcon(cat.key);
-                  return (
-                    <div key={exp.id} className="dues-today-row">
-                      <div className="dues-today-left">
-                        <div className="dues-today-icon-badge" data-cat={cat.key} title={cat.name}>
-                          <IconComp size={15} strokeWidth={2.2} aria-hidden="true" />
-                        </div>
 
-                        <div className="dues-today-info">
-                          <span className="dues-today-note">{exp.note}</span>
-                          <span className="dues-today-sep">·</span>
-                          <span className="dues-today-cat-tag">{cat.name}</span>
-                          <span className="dues-today-sep">·</span>
-                          <span className="dues-today-time">{exp.time || "Today"}</span>
-                        </div>
-                      </div>
-
-                      <div className="dues-today-right">
-                        <span className="dues-today-amt">${Number(exp.amount).toFixed(0)}</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playSound.click();
-                            setEditingExpense(exp);
-                          }}
-                          className="dues-today-edit"
-                          title="Edit entry"
-                          aria-label="Edit entry"
-                        >
-                          <Edit2 size={13} strokeWidth={2.2} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteExpense(exp.id)}
-                          className="dues-today-del"
-                          title="Delete entry"
-                          aria-label="Delete entry"
-                        >
-                          <X size={13} strokeWidth={2.4} />
-                        </button>
-                      </div>
+                <div className="dues-today-list">
+                  {metrics.todayExpenses.length === 0 ? (
+                    <div className="dues-today-empty">
+                      <Receipt size={16} strokeWidth={2} aria-hidden="true" />
+                      <span>0 entries logged today. What you don&apos;t spend moves forward.</span>
                     </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
+                  ) : (
+                    metrics.todayExpenses.map((exp) => {
+                      const cat = detectExpenseCategory(exp.note, exp.category);
+                      const IconComp = getExpenseCategoryIcon(cat.key);
+                      return (
+                        <div key={exp.id} className="dues-today-row">
+                          <div className="dues-today-left">
+                            <div className="dues-today-icon-badge" data-cat={cat.key} title={cat.name}>
+                              <IconComp size={15} strokeWidth={2.2} aria-hidden="true" />
+                            </div>
 
-          {/* ── 5. THE MONTH, DAY BY DAY ── */}
-          <div className="dues-month-box">
-            <div className="dues-month-head">
-              <h3 className="dues-month-title">Month, Day by Day</h3>
-              <div className="dues-month-meta">
-                ${metrics.totalSpentThisMonth.toFixed(0)} spent · ${leftInPool.toFixed(0)} left
+                            <div className="dues-today-info">
+                              <span className="dues-today-note">{exp.note}</span>
+                              <span className="dues-today-meta">
+                                <span>{cat.name}</span>
+                                <span>·</span>
+                                <span>{exp.time || "Today"}</span>
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="dues-today-right">
+                            <span className="dues-today-amt">${Number(exp.amount).toFixed(0)}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playSound.click();
+                                setEditingExpense(exp);
+                              }}
+                              className="dues-today-edit"
+                              title="Edit entry"
+                              aria-label="Edit entry"
+                            >
+                              <Edit2 size={13} strokeWidth={2.2} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteExpense(exp.id)}
+                              className="dues-today-del"
+                              title="Delete entry"
+                              aria-label="Delete entry"
+                            >
+                              <X size={13} strokeWidth={2.4} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
-            </div>
 
-            <div className="dues-month-body">
-              <div className="dues-month-thresh-line" style={{ bottom: `${threshHeightPct}%` }}>
-                <div className="dues-month-thresh-pill">${metrics.baseDailyAllowance.toFixed(0)} / day</div>
-              </div>
+              <div className="lg-statement-block">
+                <div className="lg-stream-head">
+                  <h3 className="lg-section-subheading">Compared With Your Own Past</h3>
+                  <span className="lg-panel-badge">Self baseline</span>
+                </div>
 
-              <div className="dues-month-bars">
-                {metrics.monthDailyBreakdown.map((d) => {
-                  const heightPct = Math.min(100, Math.max(3, (d.spent / maxBarVal) * 100));
-                  return (
-                    <div
-                      key={d.date}
-                      className={`dues-mbar-col ${d.isToday ? "today" : ""}`}
-                      title={`Day ${d.dayOfMonth}: $${d.spent.toFixed(0)}`}
-                    >
+                <div className="dues-comp-body tabular-nums">
+                  <div className="dues-comp-row">
+                    <div className="dues-comp-label">Last 7 days</div>
+                    <div className="dues-comp-track">
                       <div
-                        className={`dues-mbar-fill ${
-                          d.isFuture ? "future" : d.isOverBudget ? "over" : "under"
-                        }`}
+                        className="dues-comp-bar"
                         style={{
-                          height: d.isFuture ? "90%" : `${heightPct}%`,
+                          width: `${Math.min(100, (metrics.benchmarks.last7DaysDailyAvg / maxBenchVal) * 100)}%`,
                         }}
                       />
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="dues-comp-val">${metrics.benchmarks.last7DaysDailyAvg.toFixed(0)}/day</div>
+                  </div>
 
-              <div className="dues-month-ticks">
-                <span>1</span>
-                <span>10</span>
-                <span>20</span>
-                <span>{metrics.daysInMonth}</span>
-              </div>
-            </div>
+                  <div className="dues-comp-row">
+                    <div className="dues-comp-label">The 7 before</div>
+                    <div className="dues-comp-track">
+                      <div
+                        className="dues-comp-bar"
+                        style={{
+                          width: `${Math.min(100, (metrics.benchmarks.prior7DaysDailyAvg / maxBenchVal) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="dues-comp-val">${metrics.benchmarks.prior7DaysDailyAvg.toFixed(0)}/day</div>
+                  </div>
 
-            <div className="dues-month-legend">
-              <div className="dues-legend-item">
-                <span className="dues-legend-swatch under" />
-                <span>Under allowance</span>
-              </div>
-              <div className="dues-legend-item">
-                <span className="dues-legend-swatch over" />
-                <span>Over allowance</span>
-              </div>
-              <div className="dues-legend-item">
-                <span className="dues-legend-swatch future" />
-                <span>Upcoming</span>
-              </div>
-            </div>
-          </div>
+                  <div className="dues-comp-row">
+                    <div className="dues-comp-label">This month so far</div>
+                    <div className="dues-comp-track">
+                      <div
+                        className="dues-comp-bar"
+                        style={{
+                          width: `${Math.min(100, (metrics.benchmarks.monthToDateDailyAvg / maxBenchVal) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="dues-comp-val">${metrics.benchmarks.monthToDateDailyAvg.toFixed(0)}/day</div>
+                  </div>
 
-          {/* ── 6. COMPARED ONLY WITH YOUR OWN PAST ── */}
-          <div className="dues-comp-box">
-            <div className="dues-comp-header">
-              <h3 className="dues-comp-title">Compared Only With Your Own Past</h3>
-              <span className="dues-comp-badge">Self baseline</span>
-            </div>
-
-            <div className="dues-comp-body">
-              <div className="dues-comp-row">
-                <div className="dues-comp-label">Last 7 days</div>
-                <div className="dues-comp-track">
-                  <div
-                    className="dues-comp-bar"
-                    style={{
-                      width: `${Math.min(100, (metrics.benchmarks.last7DaysDailyAvg / maxBenchVal) * 100)}%`,
-                    }}
-                  />
+                  <div className="dues-comp-row">
+                    <div className="dues-comp-label">Today&apos;s allowance</div>
+                    <div className="dues-comp-track">
+                      <div
+                        className="dues-comp-bar"
+                        style={{
+                          width: `${Math.min(100, (metrics.baseDailyAllowance / maxBenchVal) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="dues-comp-val">${metrics.baseDailyAllowance.toFixed(0)}/day</div>
+                  </div>
                 </div>
-                <div className="dues-comp-val">${metrics.benchmarks.last7DaysDailyAvg.toFixed(0)}/day</div>
               </div>
+            </section>
 
-              <div className="dues-comp-row">
-                <div className="dues-comp-label">The 7 before</div>
-                <div className="dues-comp-track">
-                  <div
-                    className="dues-comp-bar"
-                    style={{
-                      width: `${Math.min(100, (metrics.benchmarks.prior7DaysDailyAvg / maxBenchVal) * 100)}%`,
-                    }}
-                  />
+            <section className="lg-desk__side" aria-label="Month day by day burn">
+              <div className="dues-month-box">
+                <div className="dues-month-head">
+                  <h3 className="dues-month-title">Month, Day by Day</h3>
+                  <div className="dues-month-meta tabular-nums">
+                    ${metrics.totalSpentThisMonth.toFixed(0)} spent · ${leftInPool.toFixed(0)} left
+                  </div>
                 </div>
-                <div className="dues-comp-val">${metrics.benchmarks.prior7DaysDailyAvg.toFixed(0)}/day</div>
-              </div>
 
-              <div className="dues-comp-row">
-                <div className="dues-comp-label">This month so far</div>
-                <div className="dues-comp-track">
-                  <div
-                    className="dues-comp-bar"
-                    style={{
-                      width: `${Math.min(100, (metrics.benchmarks.monthToDateDailyAvg / maxBenchVal) * 100)}%`,
-                    }}
-                  />
-                </div>
-                <div className="dues-comp-val">${metrics.benchmarks.monthToDateDailyAvg.toFixed(0)}/day</div>
-              </div>
+                <div className="dues-month-chart-stage">
+                  <div className="dues-month-thresh-line" style={{ bottom: `${threshHeightPct}%` }}>
+                    <div className="dues-month-thresh-pill">${metrics.baseDailyAllowance.toFixed(0)}/day</div>
+                  </div>
 
-              <div className="dues-comp-row">
-                <div className="dues-comp-label">Today&apos;s allowance</div>
-                <div className="dues-comp-track">
-                  <div
-                    className="dues-comp-bar"
-                    style={{
-                      width: `${Math.min(100, (metrics.baseDailyAllowance / maxBenchVal) * 100)}%`,
-                    }}
-                  />
+                  <div className="dues-month-bars">
+                    {metrics.monthDailyBreakdown.map((d) => {
+                      const heightPct = Math.min(100, Math.max(3, (d.spent / maxBarVal) * 100));
+                      return (
+                        <div
+                          key={d.date}
+                          className={`dues-mbar-col ${d.isToday ? "today" : ""}`}
+                          title={`Day ${d.dayOfMonth}: $${d.spent.toFixed(0)}`}
+                        >
+                          <div
+                            className={`dues-mbar-fill ${
+                              d.isFuture ? "future" : d.isOverBudget ? "over" : "under"
+                            }`}
+                            style={{
+                              height: d.isFuture ? "90%" : `${heightPct}%`,
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="dues-comp-val">${metrics.baseDailyAllowance.toFixed(0)}/day</div>
+
+                <div className="dues-month-ticks">
+                  <span>Day 1</span>
+                  <span>10</span>
+                  <span>20</span>
+                  <span>{metrics.daysInMonth}</span>
+                </div>
+
+                <div className="dues-month-legend">
+                  <div className="dues-legend-item">
+                    <span className="dues-legend-swatch under" />
+                    <span>Under allowance</span>
+                  </div>
+                  <div className="dues-legend-item">
+                    <span className="dues-legend-swatch over" />
+                    <span>Over allowance</span>
+                  </div>
+                  <div className="dues-legend-item">
+                    <span className="dues-legend-swatch future" />
+                    <span>Upcoming</span>
+                  </div>
+                </div>
               </div>
-            </div>
+            </section>
           </div>
         </>
       )}

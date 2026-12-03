@@ -16,19 +16,12 @@ import { formatCurrency, formatCompactCurrency } from "@/lib/ledger/formatters";
 import { convertToUsd, convertFromUsd } from "@/lib/ledger/fx";
 import { InvestmentCompoundingChart } from "./charts/InvestmentCompoundingChart";
 import { getCategoryToneVar, getInvestmentCategoryIcon } from "./ledgerIcons";
-import {
-  Activity,
-  BarChart3,
-  Coins,
-  Layers,
-  PauseCircle,
-  SlidersHorizontal,
-  TrendingUp,
-} from "lucide-react";
+import { Plus } from "lucide-react";
 
 interface InvestmentRealtimeAnalysisProps {
   investments: FinancialInvestmentRow[];
   currency?: string;
+  onAddInvestment?: () => void;
 }
 
 const HORIZONS = [1, 3, 5, 10, 15, 20, 25, 30];
@@ -36,6 +29,7 @@ const HORIZONS = [1, 3, 5, 10, 15, 20, 25, 30];
 export const InvestmentRealtimeAnalysis: React.FC<InvestmentRealtimeAnalysisProps> = ({
   investments,
   currency = "INR",
+  onAddInvestment,
 }) => {
   const metrics = useMemo(() => calculateInvestmentMetrics(investments), [investments]);
   const effectiveInrRate = metrics.fxRateInrPerUsd || 86.85;
@@ -101,313 +95,158 @@ export const InvestmentRealtimeAnalysis: React.FC<InvestmentRealtimeAnalysisProp
   }, [metrics.categoryBreakdown]);
 
   return (
-    <div className="inv-analysis-stack">
-      {/* KPI Summary Strip */}
-      <div className="lg-stats-grid lg-stats-grid-4">
-        <div className="lg-stat-card">
-          <div className="lg-stat-head">
-            <span className="lg-stat-label">Active Monthly SIP</span>
-            <span className="lg-stat-icon" style={{ color: "var(--mint)" }}>
-              <TrendingUp size={15} strokeWidth={2} aria-hidden="true" />
+    <div className="lg-book-root">
+      {/* ── 4-CELL HARD-RULED PORTFOLIO HERO BAND ── */}
+      <section className="lg-hero-band lg-hero-band--4" aria-label="Recurring investment summary">
+        <div className="lg-hero-cell lg-hero-plate--mint">
+          <span className="lg-cell-label">Active Monthly SIP</span>
+          <div className="lg-hero-num lg-hero-num--med tabular-nums">
+            {formatCurrency(totalMonthlySipDisplay, 0, currency)}
+          </div>
+          <div className="lg-cell-foot tabular-nums">
+            <span>
+              {formatCompactCurrency(totalYearlySipDisplay, currency)}/yr across {metrics.activeCount} active
             </span>
-          </div>
-          <div className="lg-stat-value tabular-nums">
-            {formatCurrency(totalMonthlySipDisplay, 2, currency)}
-          </div>
-          <div className="lg-stat-sub tabular-nums">
-            {formatCurrency(totalYearlySipDisplay, 2, currency)} / yr across {metrics.activeCount} active
           </div>
         </div>
 
-        <div className="lg-stat-card">
-          <div className="lg-stat-head">
-            <span className="lg-stat-label">Tracked Corpus</span>
-            <span className="lg-stat-icon" style={{ color: "var(--cyan)" }}>
-              <Coins size={15} strokeWidth={2} aria-hidden="true" />
-            </span>
+        <div className="lg-hero-cell lg-hero-plate--paper">
+          <span className="lg-cell-label">Tracked Corpus</span>
+          <div className="lg-hero-num lg-hero-num--med tabular-nums">
+            {formatCurrency(totalPortfolioValuationDisplay, 0, currency)}
           </div>
-          <div className="lg-stat-value tabular-nums">
-            {formatCurrency(totalPortfolioValuationDisplay, 2, currency)}
-          </div>
-          <div className="lg-stat-sub">
-            Linked holdings across {metrics.totalCount} positions
+          <div className="lg-cell-foot">
+            <span>Linked across {metrics.totalCount} positions</span>
           </div>
         </div>
 
-        <div className="lg-stat-card">
-          <div className="lg-stat-head">
-            <span className="lg-stat-label">Blended Expected Return</span>
-            <span className="lg-stat-icon" style={{ color: "var(--violet)" }}>
-              <Activity size={15} strokeWidth={2} aria-hidden="true" />
-            </span>
-          </div>
-          <div className="lg-stat-value tabular-nums">
+        <div className="lg-hero-cell lg-hero-plate--paper">
+          <span className="lg-cell-label">Weighted CAGR</span>
+          <div className="lg-hero-num lg-hero-num--med tabular-nums">
             {metrics.weightedReturnRatePct.toFixed(1)}%
           </div>
-          <div className="lg-stat-sub">Weighted annual CAGR</div>
+          <div className="lg-cell-foot">
+            <span>Blended expected annual return</span>
+          </div>
         </div>
 
-        <div className="lg-stat-card">
-          <div className="lg-stat-head">
-            <span className="lg-stat-label">Paused Commitments</span>
-            <span className="lg-stat-icon" style={{ color: "var(--orange)" }}>
-              <PauseCircle size={15} strokeWidth={2} aria-hidden="true" />
+        <div className="lg-hero-cell lg-hero-plate--ink">
+          <span className="lg-cell-label lg-cell-label--accent">Paused &amp; Intake</span>
+          <div className="lg-hero-num lg-hero-num--med tabular-nums">
+            {formatCurrency(pausedMonthlyDisplay, 0, currency)}
+          </div>
+          <div className="lg-cell-foot tabular-nums" style={{ justifyContent: "space-between", width: "100%" }}>
+            <span>
+              {metrics.pausedCount} paused plan{metrics.pausedCount === 1 ? "" : "s"}
             </span>
-          </div>
-          <div className="lg-stat-value tabular-nums">
-            {formatCurrency(pausedMonthlyDisplay, 2, currency)}
-          </div>
-          <div className="lg-stat-sub tabular-nums">
-            {metrics.pausedCount} paused plan{metrics.pausedCount === 1 ? "" : "s"}
+            {onAddInvestment && (
+              <button
+                type="button"
+                className="btn-ledger btn-ledger-primary btn-ledger-sm"
+                onClick={onAddInvestment}
+              >
+                <Plus size={13} strokeWidth={2} aria-hidden="true" />
+                New SIP
+              </button>
+            )}
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Category Breakdown & Chart Grid */}
-      <div className="inv-analysis-grid">
-        <section className="lg-panel">
-          <div className="lg-panel-header">
-            <div className="lg-panel-title-wrap">
-              <Layers size={15} strokeWidth={2} aria-hidden="true" />
-              <h3 className="lg-panel-title">Asset Class Allocation</h3>
-            </div>
-            <span className="lg-panel-badge">{categoryRows.length} classes</span>
-          </div>
-
-          {categoryRows.length === 0 ? (
-            <div className="lg-empty-inline">
-              Add a recurring investment plan to view allocation weights.
-            </div>
-          ) : (
-            <div className="inv-category-list">
-              {categoryRows.map((stat) => {
-                const theme = INVESTMENT_THEMES[stat.assetType];
-                const Icon = getInvestmentCategoryIcon(stat.assetType);
-                const toneVar = getCategoryToneVar(stat.assetType);
-                const share = stat.monthlySharePct > 0 ? stat.monthlySharePct : stat.valuationSharePct;
-                return (
-                  <div key={stat.assetType} className="inv-category-row">
-                    <div className="inv-category-row-head">
-                      <div className="inv-category-row-id">
-                        <span
-                          className="lg-icon-badge"
-                          style={{
-                            borderColor: `color-mix(in srgb, ${toneVar} 45%, var(--border-ink))`,
-                            backgroundColor: `color-mix(in srgb, ${toneVar} 14%, var(--card))`,
-                            color: "var(--ink)",
-                          }}
-                        >
-                          <Icon size={14} strokeWidth={2} aria-hidden="true" />
-                        </span>
-                        <div>
-                          <div className="inv-category-name">{theme.label}</div>
-                          <div className="inv-category-meta tabular-nums">
-                            {stat.activeCount} active · {stat.weightedReturnRatePct.toFixed(1)}% CAGR
-                          </div>
-                        </div>
-                      </div>
-                      <div className="inv-category-values tabular-nums">
-                        <div className="inv-category-amt">
-                          {formatCurrency(stat.monthlyTotal, 2, currency)}/mo
-                        </div>
-                        <div className="inv-category-corpus">
-                          {formatCompactCurrency(stat.totalValuation, currency)} corpus ({share.toFixed(0)}%)
-                        </div>
-                      </div>
-                    </div>
-                    <div className="inv-bar-track" aria-hidden="true">
-                      <div
-                        className="inv-bar-fill"
-                        style={{
-                          width: `${Math.min(100, Math.max(4, share))}%`,
-                          backgroundColor: toneVar,
-                        }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
-        <section className="lg-panel">
-          <div className="lg-panel-header">
-            <div className="lg-panel-title-wrap">
-              <BarChart3 size={15} strokeWidth={2} aria-hidden="true" />
-              <h3 className="lg-panel-title">Trajectory Curve</h3>
-            </div>
+      {/* ── 2:1 SPLIT TRAJECTORY & COMPOUNDING DESK ── */}
+      <div className="lg-desk">
+        <section className="lg-desk__stream" aria-label="Growth trajectory, asset allocation and horizon table">
+          <div className="lg-stream-head">
+            <h3 className="lg-section-heading">30-Year Compound Trajectory</h3>
             <span className="lg-panel-badge">Interactive rate</span>
           </div>
+
           <InvestmentCompoundingChart
             monthlyInvestment={totalMonthlySipDisplay}
             initialReturnRate={metrics.weightedReturnRatePct}
             initialPrincipal={totalPortfolioValuationDisplay}
             currency={currency}
           />
-        </section>
-      </div>
 
-      {/* Compound Wealth Scenario Simulator */}
-      <section className="lg-panel">
-        <div className="lg-panel-header">
-          <div className="lg-panel-title-wrap">
-            <SlidersHorizontal size={15} strokeWidth={2} aria-hidden="true" />
-            <h3 className="lg-panel-title">Compounding Sandbox</h3>
-          </div>
-          <div className="lg-panel-actions">
-            <label className="lg-inline-toggle">
-              <input
-                type="checkbox"
-                checked={useRealDollars}
-                onChange={(e) => setUseRealDollars(e.target.checked)}
-              />
-              <span>Inflation adjusted ({simInflationPct.toFixed(1)}%)</span>
-            </label>
-            <button
-              type="button"
-              className="btn-ledger btn-ledger-secondary btn-ledger-sm"
-              onClick={syncWithPortfolio}
-            >
-              Reset to portfolio
-            </button>
-          </div>
-        </div>
-
-        <div className="inv-sim-grid">
-          <div className="inv-sim-controls">
-            <div className="inv-sim-field">
-              <div className="inv-sim-field-head">
-                <label htmlFor="inv-sim-monthly">Monthly Contribution</label>
-                <span className="tabular-nums">{formatCurrency(simMonthly, 2, currency)}/mo</span>
-              </div>
-              <input
-                id="inv-sim-monthly"
-                type="range"
-                min={0}
-                max={Math.max(10000, Math.round(totalMonthlySipDisplay * 4))}
-                step={Math.max(10, Math.round(totalMonthlySipDisplay / 50) || 25)}
-                value={simMonthly}
-                onChange={(e) => setSimMonthly(Number(e.target.value))}
-                className="lg-range"
-              />
+          <div className="lg-statement-block">
+            <div className="lg-stream-head">
+              <h3 className="lg-section-subheading">Asset Class Allocation</h3>
+              <span className="lg-panel-badge tabular-nums">{categoryRows.length} classes</span>
             </div>
 
-            <div className="inv-sim-field">
-              <div className="inv-sim-field-head">
-                <label htmlFor="inv-sim-principal">Starting Corpus</label>
-                <span className="tabular-nums">{formatCurrency(simPrincipal, 2, currency)}</span>
+            {categoryRows.length === 0 ? (
+              <div className="lg-empty-inline">
+                Add a recurring investment plan to view allocation weights.
               </div>
-              <input
-                id="inv-sim-principal"
-                type="range"
-                min={0}
-                max={Math.max(100000, Math.round(totalPortfolioValuationDisplay * 3))}
-                step={Math.max(100, Math.round(totalPortfolioValuationDisplay / 50) || 500)}
-                value={simPrincipal}
-                onChange={(e) => setSimPrincipal(Number(e.target.value))}
-                className="lg-range"
-              />
-            </div>
-
-            <div className="inv-sim-field">
-              <div className="inv-sim-field-head">
-                <label htmlFor="inv-sim-rate">Expected Annual Return</label>
-                <span className="tabular-nums">{simRatePct.toFixed(1)}%</span>
-              </div>
-              <input
-                id="inv-sim-rate"
-                type="range"
-                min={1}
-                max={28}
-                step={0.5}
-                value={simRatePct}
-                onChange={(e) => setSimRatePct(Number(e.target.value))}
-                className="lg-range"
-              />
-            </div>
-
-            <div className="inv-sim-field">
-              <div className="inv-sim-field-head">
-                <label htmlFor="inv-sim-years">Horizon</label>
-                <span className="tabular-nums">{simYears} years</span>
-              </div>
-              <input
-                id="inv-sim-years"
-                type="range"
-                min={1}
-                max={35}
-                step={1}
-                value={simYears}
-                onChange={(e) => setSimYears(Number(e.target.value))}
-                className="lg-range"
-              />
-            </div>
-
-            {useRealDollars && (
-              <div className="inv-sim-field">
-                <div className="inv-sim-field-head">
-                  <label htmlFor="inv-sim-infl">Annual Inflation</label>
-                  <span className="tabular-nums">{simInflationPct.toFixed(1)}%</span>
-                </div>
-                <input
-                  id="inv-sim-infl"
-                  type="range"
-                  min={1}
-                  max={10}
-                  step={0.5}
-                  value={simInflationPct}
-                  onChange={(e) => setSimInflationPct(Number(e.target.value))}
-                  className="lg-range"
-                />
+            ) : (
+              <div className="inv-category-list">
+                {categoryRows.map((stat) => {
+                  const theme = INVESTMENT_THEMES[stat.assetType];
+                  const Icon = getInvestmentCategoryIcon(stat.assetType);
+                  const toneVar = getCategoryToneVar(stat.assetType);
+                  const share = stat.monthlySharePct > 0 ? stat.monthlySharePct : stat.valuationSharePct;
+                  return (
+                    <div key={stat.assetType} className="inv-category-row">
+                      <div className="inv-category-row-head">
+                        <div className="inv-category-row-id">
+                          <span
+                            className="lg-icon-badge"
+                            style={{
+                              borderColor: `color-mix(in srgb, ${toneVar} 45%, var(--border-ink))`,
+                              backgroundColor: `color-mix(in srgb, ${toneVar} 20%, var(--card))`,
+                              color: "var(--ink)",
+                            }}
+                          >
+                            <Icon size={14} strokeWidth={2} aria-hidden="true" />
+                          </span>
+                          <div>
+                            <div className="inv-category-name">{theme.label}</div>
+                            <div className="inv-category-meta tabular-nums">
+                              {stat.activeCount} active · {stat.weightedReturnRatePct.toFixed(1)}% CAGR
+                            </div>
+                          </div>
+                        </div>
+                        <div className="inv-category-values tabular-nums">
+                          <div className="inv-category-amt">
+                            {formatCurrency(stat.monthlyTotal, 2, currency)}/mo
+                          </div>
+                          <div className="inv-category-corpus">
+                            {formatCompactCurrency(stat.totalValuation, currency)} corpus ({share.toFixed(0)}%)
+                          </div>
+                        </div>
+                      </div>
+                      <div className="inv-bar-track" aria-hidden="true">
+                        <div
+                          className="inv-bar-fill"
+                          style={{
+                            width: `${Math.min(100, Math.max(4, share))}%`,
+                            backgroundColor: toneVar,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
 
-          <div className="inv-sim-output">
-            <div className="inv-sim-headline-grid">
-              <div className="inv-sim-metric">
-                <span className="inv-sim-metric-label">
-                  Projected Value ({simYears}y)
-                </span>
-                <strong className="inv-sim-metric-value tabular-nums">
-                  {formatCurrency(simResult.projectedWealth, 2, currency)}
-                </strong>
-                <span className="inv-sim-metric-sub tabular-nums">
-                  {simResult.wealthMultiplier.toFixed(2)}x invested capital ({simResult.effectiveAnnualRatePct.toFixed(1)}% net rate)
-                </span>
-              </div>
-              <div className="inv-sim-metric">
-                <span className="inv-sim-metric-label">Total Principal Put In</span>
-                <strong className="inv-sim-metric-value tabular-nums">
-                  {formatCurrency(simResult.totalInvested, 2, currency)}
-                </strong>
-                <span className="inv-sim-metric-sub tabular-nums">
-                  +{formatCompactCurrency(simResult.futureContributions, currency)} future SIPs
-                </span>
-              </div>
-              <div className="inv-sim-metric">
-                <span className="inv-sim-metric-label">Compound Gains</span>
-                <strong className="inv-sim-metric-value tabular-nums" style={{ color: "var(--mint)" }}>
-                  +{formatCurrency(simResult.interestEarned, 2, currency)}
-                </strong>
-                <span className="inv-sim-metric-sub tabular-nums">
-                  {simResult.projectedWealth > 0
-                    ? Math.round((simResult.interestEarned / simResult.projectedWealth) * 100)
-                    : 0}
-                  % of ending wealth
-                </span>
-              </div>
+          <div className="lg-statement-block">
+            <div className="lg-stream-head">
+              <h3 className="lg-section-subheading">Projected Milestone Schedule</h3>
+              <span className="lg-panel-badge tabular-nums">
+                {simYears}Y target active
+              </span>
             </div>
 
-            <div className="lg-table-wrap">
-              <table className="lg-table tabular-nums">
+            <div className="lg-stream-table-wrap">
+              <table className="lg-stream-table tabular-nums">
                 <thead>
                   <tr>
                     <th>Horizon</th>
-                    <th>Invested</th>
+                    <th className="lg-col-hide-sm">Invested</th>
                     <th>Compound Gain</th>
-                    <th>Projected Total</th>
+                    <th className="lg-col-right">Projected Total</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -421,13 +260,15 @@ export const InvestmentRealtimeAnalysis: React.FC<InvestmentRealtimeAnalysisProp
                     );
                     return (
                       <tr key={yr} className={yr === simYears ? "lg-table-row-active" : undefined}>
-                        <td>{yr} yr</td>
-                        <td>{formatCompactCurrency(row.totalInvested, currency)}</td>
-                        <td style={{ color: "var(--mint)" }}>
+                        <td className="lg-mono-cell">{yr} yr</td>
+                        <td className="lg-mono-cell lg-col-hide-sm">
+                          {formatCompactCurrency(row.totalInvested, currency)}
+                        </td>
+                        <td className="lg-mono-cell is-pos">
                           +{formatCompactCurrency(row.interestEarned, currency)}
                         </td>
-                        <td>
-                          <strong>{formatCompactCurrency(row.projectedWealth, currency)}</strong>
+                        <td className="lg-col-right lg-mono-cell">
+                          {formatCompactCurrency(row.projectedWealth, currency)}
                         </td>
                       </tr>
                     );
@@ -436,8 +277,148 @@ export const InvestmentRealtimeAnalysis: React.FC<InvestmentRealtimeAnalysisProp
               </table>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        <aside className="lg-inspector" aria-label="Compounding scenario sandbox">
+          <div className="lg-inspector__top">
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
+              <h3 className="lg-inspector__title">Compounding Sandbox</h3>
+              <button
+                type="button"
+                className="lg-inspector-btn"
+                onClick={syncWithPortfolio}
+              >
+                Reset
+              </button>
+            </div>
+            <p className="lg-inspector__desc">
+              Scrub monthly SIP volume, initial corpus, and return assumptions to recompute ending wealth and milestone rows live.
+            </p>
+
+            <div className="lg-inspector-box">
+              <div className="lg-inspector-box__head">
+                <label htmlFor="inv-sim-monthly">MONTHLY CONTRIBUTION</label>
+                <strong className="tabular-nums">{formatCurrency(simMonthly, 0, currency)}/mo</strong>
+              </div>
+              <input
+                id="inv-sim-monthly"
+                type="range"
+                min={0}
+                max={Math.max(10000, Math.round(totalMonthlySipDisplay * 4))}
+                step={Math.max(10, Math.round(totalMonthlySipDisplay / 50) || 25)}
+                value={simMonthly}
+                onChange={(e) => setSimMonthly(Number(e.target.value))}
+                className="lg-inspector-range"
+              />
+            </div>
+
+            <div className="lg-inspector-box">
+              <div className="lg-inspector-box__head">
+                <label htmlFor="inv-sim-principal">STARTING CORPUS</label>
+                <strong className="tabular-nums">{formatCurrency(simPrincipal, 0, currency)}</strong>
+              </div>
+              <input
+                id="inv-sim-principal"
+                type="range"
+                min={0}
+                max={Math.max(100000, Math.round(totalPortfolioValuationDisplay * 3))}
+                step={Math.max(100, Math.round(totalPortfolioValuationDisplay / 50) || 500)}
+                value={simPrincipal}
+                onChange={(e) => setSimPrincipal(Number(e.target.value))}
+                className="lg-inspector-range"
+              />
+            </div>
+
+            <div className="lg-inspector-box">
+              <div className="lg-inspector-box__head">
+                <label htmlFor="inv-sim-rate">EXPECTED ANNUAL RETURN</label>
+                <strong className="tabular-nums">{simRatePct.toFixed(1)}%</strong>
+              </div>
+              <input
+                id="inv-sim-rate"
+                type="range"
+                min={1}
+                max={28}
+                step={0.5}
+                value={simRatePct}
+                onChange={(e) => setSimRatePct(Number(e.target.value))}
+                className="lg-inspector-range"
+              />
+            </div>
+
+            <div className="lg-inspector-box">
+              <div className="lg-inspector-box__head">
+                <label htmlFor="inv-sim-years">HORIZON</label>
+                <strong className="tabular-nums">{simYears} years</strong>
+              </div>
+              <input
+                id="inv-sim-years"
+                type="range"
+                min={1}
+                max={35}
+                step={1}
+                value={simYears}
+                onChange={(e) => setSimYears(Number(e.target.value))}
+                className="lg-inspector-range"
+              />
+            </div>
+
+            <label
+              className="lg-inline-toggle"
+              style={{ color: "var(--paper)", fontFamily: "var(--mono)", fontSize: "11px" }}
+            >
+              <input
+                type="checkbox"
+                checked={useRealDollars}
+                onChange={(e) => setUseRealDollars(e.target.checked)}
+              />
+              <span>Inflation-adjusted real dollars ({simInflationPct.toFixed(1)}%)</span>
+            </label>
+
+            {useRealDollars && (
+              <div className="lg-inspector-box">
+                <div className="lg-inspector-box__head">
+                  <label htmlFor="inv-sim-infl">ANNUAL INFLATION</label>
+                  <strong className="tabular-nums">{simInflationPct.toFixed(1)}%</strong>
+                </div>
+                <input
+                  id="inv-sim-infl"
+                  type="range"
+                  min={1}
+                  max={10}
+                  step={0.5}
+                  value={simInflationPct}
+                  onChange={(e) => setSimInflationPct(Number(e.target.value))}
+                  className="lg-inspector-range"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="lg-inspector-readout tabular-nums">
+            <span className="lg-inspector-readout__label">PROJECTED VALUE ({simYears}Y)</span>
+            <div className="lg-inspector-readout__val">
+              {formatCurrency(simResult.projectedWealth, 0, currency)}
+            </div>
+            <div className="lg-inspector-readout__meta">
+              {simResult.wealthMultiplier.toFixed(2)}x invested capital · {simResult.effectiveAnnualRatePct.toFixed(1)}% net rate
+            </div>
+            <div className="lg-inspector-debt-impact">
+              <span>
+                Principal put in: {formatCurrency(simResult.totalInvested, 0, currency)} (+
+                {formatCompactCurrency(simResult.futureContributions, currency)} future SIPs)
+              </span>
+              <span className="lg-rev-pos">
+                Compound gains: +{formatCurrency(simResult.interestEarned, 0, currency)} (
+                {simResult.projectedWealth > 0
+                  ? Math.round((simResult.interestEarned / simResult.projectedWealth) * 100)
+                  : 0}
+                %)
+              </span>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 };
