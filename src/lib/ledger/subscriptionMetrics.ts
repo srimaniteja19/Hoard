@@ -7,6 +7,7 @@ import {
   CategorySubscriptionStat,
   SUBSCRIPTION_CATEGORIES,
 } from "./types";
+import { convertToUsd } from "./fx";
 
 export function normalizeCadenceToMonthly(amount: number, cadence: SubscriptionCadence): number {
   if (!amount || isNaN(amount) || amount <= 0) return 0;
@@ -70,14 +71,29 @@ export function calculateDaysUntilRenewal(billingDay?: number | null, nextRenewa
     }
   }
 
-  // Fallback to billing day in current or next month
+  // Fallback to billing day in current or next month, clamped to the target
+  // month's actual length so billingDay=31 in Feb doesn't spill into March.
+  const clampDay = (y: number, m: number, d: number) => {
+    const daysInTargetMonth = new Date(y, m + 1, 0).getDate();
+    return Math.min(d, daysInTargetMonth);
+  };
+
   const currentDay = now.getDate();
   const targetDay = billingDay && billingDay >= 1 && billingDay <= 31 ? billingDay : 1;
 
-  const renewalDate = new Date(now.getFullYear(), now.getMonth(), targetDay);
-  if (targetDay < currentDay) {
-    renewalDate.setMonth(renewalDate.getMonth() + 1);
+  let candidateYear = now.getFullYear();
+  let candidateMonth = now.getMonth();
+  let clampedDay = clampDay(candidateYear, candidateMonth, targetDay);
+  if (clampedDay < currentDay) {
+    candidateMonth += 1;
+    if (candidateMonth > 11) {
+      candidateMonth = 0;
+      candidateYear += 1;
+    }
+    clampedDay = clampDay(candidateYear, candidateMonth, targetDay);
   }
+
+  const renewalDate = new Date(candidateYear, candidateMonth, clampedDay);
 
   const diffMs = renewalDate.getTime() - now.getTime();
   const days = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
@@ -88,7 +104,10 @@ export function calculateDaysUntilRenewal(billingDay?: number | null, nextRenewa
   };
 }
 
-export function calculateSubscriptionMetrics(subscriptions: FinancialSubscriptionRow[]): SubscriptionMetrics {
+export function calculateSubscriptionMetrics(
+  subscriptions: FinancialSubscriptionRow[],
+  customFxInrRate?: number
+): SubscriptionMetrics {
   let monthlyTotal = 0;
   let yearlyTotal = 0;
   let activeCount = 0;
@@ -122,8 +141,11 @@ export function calculateSubscriptionMetrics(subscriptions: FinancialSubscriptio
       activeCount++;
     }
 
-    const monthlyAmount = normalizeCadenceToMonthly(sub.amount, sub.cadence as SubscriptionCadence);
-    const yearlyAmount = normalizeCadenceToYearly(sub.amount, sub.cadence as SubscriptionCadence);
+    const subCurrency = sub.currency || "USD";
+    const rawMonthlyAmount = normalizeCadenceToMonthly(sub.amount, sub.cadence as SubscriptionCadence);
+    const rawYearlyAmount = normalizeCadenceToYearly(sub.amount, sub.cadence as SubscriptionCadence);
+    const monthlyAmount = convertToUsd(rawMonthlyAmount, subCurrency, customFxInrRate);
+    const yearlyAmount = convertToUsd(rawYearlyAmount, subCurrency, customFxInrRate);
 
     monthlyTotal += monthlyAmount;
     yearlyTotal += yearlyAmount;

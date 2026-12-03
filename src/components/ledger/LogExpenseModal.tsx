@@ -1,35 +1,18 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { FinancialDailyExpenseRow } from "@/lib/ledger/types";
 import {
-  EXPENSE_CATEGORIES,
   DEFAULT_CATEGORY,
+  EXPENSE_CATEGORIES,
   detectExpenseCategory,
   formatLocalDate,
   formatLocalTime,
 } from "@/lib/ledger/dailyExpenses";
 import { playSound } from "@/lib/sound";
-import {
-  X,
-  Calendar,
-  Clock,
-  Tag,
-  Receipt,
-  ShoppingCart,
-  Coffee,
-  Utensils,
-  Package,
-  Car,
-  Film,
-  HeartPulse,
-  Zap,
-  Wine,
-  Home as HomeIcon,
-  LucideIcon,
-  Check,
-  Plus,
-} from "lucide-react";
+import { AlertCircle, Calendar, Clock, Plus, Tag, X } from "lucide-react";
+import { getExpenseCategoryIcon } from "./ledgerIcons";
+import { useModalDialog } from "./useModalDialog";
 
 interface LogExpenseModalProps {
   isOpen: boolean;
@@ -37,20 +20,6 @@ interface LogExpenseModalProps {
   onExpenseCreated: (expense: FinancialDailyExpenseRow) => void;
   defaultDate?: string;
 }
-
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-  groceries: ShoppingCart,
-  cafe: Coffee,
-  dining: Utensils,
-  shopping: Package,
-  transit: Car,
-  entertainment: Film,
-  health: HeartPulse,
-  utilities: Zap,
-  drinks: Wine,
-  home: HomeIcon,
-  misc: Receipt,
-};
 
 const INCREMENTS = [5, 10, 20, 50, 100];
 
@@ -60,6 +29,7 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
   onExpenseCreated,
   defaultDate,
 }) => {
+  const { titleId } = useModalDialog(isOpen, onClose);
   const [amount, setAmount] = useState<string>("");
   const [note, setNote] = useState<string>("");
   const [category, setCategory] = useState<string>("misc");
@@ -84,18 +54,18 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
   const handleAddIncrement = (inc: number) => {
     playSound.pop();
     const curr = parseFloat(amount) || 0;
-    setAmount((curr + inc).toString());
+    setAmount(String(curr + inc));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const numAmount = parseFloat(amount);
-    if (isNaN(numAmount) || numAmount <= 0) {
-      setErrorMsg("Please enter a valid amount greater than 0");
+    if (Number.isNaN(numAmount) || numAmount <= 0) {
+      setErrorMsg("Enter a valid amount greater than 0.");
       return;
     }
     if (!note.trim()) {
-      setErrorMsg("Please enter a note or merchant description");
+      setErrorMsg("Enter a note or merchant description.");
       return;
     }
 
@@ -103,7 +73,6 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
     setErrorMsg(null);
     playSound.fileIt();
 
-    const tempId = `temp-${Date.now()}`;
     const detected = detectExpenseCategory(note.trim(), category);
     const finalCategory = category !== "misc" ? category : detected.key;
 
@@ -121,13 +90,12 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const created: FinancialDailyExpenseRow = await res.json();
-        onExpenseCreated(created);
+        onExpenseCreated(data.expense || data);
         onClose();
       } else {
-        const data = await res.json();
-        setErrorMsg(data.error || "Failed to create expense record");
+        setErrorMsg(data.error || "Failed to record expense");
       }
     } catch {
       setErrorMsg("Network error while recording expense");
@@ -140,184 +108,164 @@ export const LogExpenseModal: React.FC<LogExpenseModalProps> = ({
     EXPENSE_CATEGORIES.find((c) => c.key === category) || DEFAULT_CATEGORY;
 
   return (
-    <div className="ledger-modal-backdrop" onClick={onClose}>
+    <div className="ledger-modal-overlay" onClick={onClose}>
       <div
-        className="ledger-modal-card edit-expense-modal"
+        className="ledger-modal-box edit-expense-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Terminal Header */}
         <div className="ledger-modal-header">
-          <div className="ledger-modal-title-group">
-            <span className="deck-dot dot-green" />
-            <span className="ledger-modal-title">NEW_LOG // RECORD_EXPENSE</span>
-          </div>
+          <h2 id={titleId} className="ledger-modal-title">
+            Log Expense
+          </h2>
           <button
             type="button"
             className="ledger-modal-close-btn"
             onClick={onClose}
             aria-label="Close modal"
           >
-            <X size={16} />
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        {errorMsg && (
-          <div className="ledger-modal-error-banner">
-            <span>⚠ {errorMsg}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="ledger-modal-form">
-          {/* Amount & Quick Add Chips */}
-          <div className="ledger-form-group">
-            <label className="ledger-form-label">
-              <span>EXPENSE AMOUNT (USD)</span>
-            </label>
-            <div className="ledger-input-amount-wrapper">
-              <span className="ledger-input-prefix">$</span>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                placeholder="0.00"
-                className="ledger-input-field ledger-input-number"
-                autoFocus
-              />
+        <div className="ledger-modal-body">
+          {errorMsg && (
+            <div className="lg-inline-banner lg-inline-banner-error" role="alert">
+              <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
+              <span>{errorMsg}</span>
             </div>
-            {/* Increments */}
-            <div className="modal-quick-increments">
-              <span className="modal-increments-label">QUICK:</span>
-              {INCREMENTS.map((inc) => (
-                <button
-                  key={inc}
-                  type="button"
-                  onClick={() => handleAddIncrement(inc)}
-                  className="dues-log-chip"
-                >
-                  +${inc}
-                </button>
-              ))}
-            </div>
-          </div>
+          )}
 
-          {/* Note / Merchant */}
-          <div className="ledger-form-group">
-            <label className="ledger-form-label">
-              <span>NOTE / MERCHANT / ITEM</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={note}
-              onChange={(e) => {
-                setNote(e.target.value);
-                if (category === "misc") {
-                  const detected = detectExpenseCategory(e.target.value);
-                  if (detected.key !== "misc") {
-                    setCategory(detected.key);
-                  }
-                }
-              }}
-              placeholder="e.g. Blue Bottle coffee, Chipotle lunch, Grocery haul"
-              className="ledger-input-field"
-            />
-          </div>
+          <form onSubmit={handleSubmit} className="ledger-form">
+            <div className="ledger-field">
+              <label htmlFor="log-exp-amount">Amount (USD)</label>
+              <div className="ledger-input-amount-wrapper">
+                <span className="ledger-input-prefix">$</span>
+                <input
+                  id="log-exp-amount"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  className="ledger-input-number tabular-nums"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="0.00"
+                  required
+                  autoFocus
+                />
+              </div>
 
-          {/* Date & Time */}
-          <div className="ledger-form-row">
-            <div className="ledger-form-group" style={{ flex: 1 }}>
-              <label className="ledger-form-label">
-                <Calendar size={12} />
-                <span>EXPENSE DATE</span>
-              </label>
-              <input
-                type="date"
-                required
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="ledger-input-field"
-              />
-            </div>
-
-            <div className="ledger-form-group" style={{ width: "130px" }}>
-              <label className="ledger-form-label">
-                <Clock size={12} />
-                <span>TIME</span>
-              </label>
-              <input
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="ledger-input-field"
-              />
-            </div>
-          </div>
-
-          {/* Category Chips */}
-          <div className="ledger-form-group">
-            <label className="ledger-form-label">
-              <Tag size={12} />
-              <span>CATEGORY (ACTIVE: {currentCatConfig.name})</span>
-            </label>
-            <div className="ledger-category-chip-grid">
-              {EXPENSE_CATEGORIES.map((cat) => {
-                const isSelected = category === cat.key;
-                const IconComp = CATEGORY_ICONS[cat.key] || Receipt;
-                return (
+              <div className="modal-quick-increments">
+                {INCREMENTS.map((inc) => (
                   <button
-                    key={cat.key}
+                    key={inc}
                     type="button"
-                    onClick={() => {
-                      playSound.pop();
-                      setCategory(cat.key);
-                    }}
-                    className={`ledger-cat-choice-chip ${isSelected ? "selected" : ""}`}
-                    style={isSelected ? { backgroundColor: cat.bg } : undefined}
+                    className="btn-ledger btn-ledger-secondary btn-ledger-xs tabular-nums"
+                    onClick={() => handleAddIncrement(inc)}
                   >
-                    <IconComp size={12} strokeWidth={2.4} />
-                    <span>{cat.name}</span>
-                    {isSelected && <Check size={11} strokeWidth={3} />}
+                    +${inc}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+            </div>
+
+            <div className="ledger-field">
+              <label htmlFor="log-exp-note">Merchant or Description</label>
+              <input
+                id="log-exp-note"
+                type="text"
+                value={note}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNote(val);
+                  if (category === "misc" && val.length > 3) {
+                    const detected = detectExpenseCategory(val);
+                    if (detected.key !== "misc") {
+                      setCategory(detected.key);
+                    }
+                  }
+                }}
+                placeholder="Morning coffee, groceries, Uber…"
+                required
+              />
+            </div>
+
+            <div className="ledger-field">
+              <label>
+                <Tag size={12} strokeWidth={2} aria-hidden="true" /> Category (
+                {currentCatConfig.name})
+              </label>
+              <div className="ledger-category-chip-grid">
+                {EXPENSE_CATEGORIES.map((cat) => {
+                  const IconComponent = getExpenseCategoryIcon(cat.key);
+                  const isActive = category === cat.key;
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      className={`ledger-cat-choice-chip ${isActive ? "active" : ""}`}
+                      onClick={() => {
+                        playSound.click();
+                        setCategory(cat.key);
+                      }}
+                    >
+                      <IconComponent size={13} strokeWidth={2} aria-hidden="true" />
+                      <span>{cat.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="ledger-form-row ledger-form-row-2">
+              <div className="ledger-field">
+                <label htmlFor="log-exp-date">
+                  <Calendar size={12} strokeWidth={2} aria-hidden="true" /> Date
+                </label>
+                <input
+                  id="log-exp-date"
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="ledger-field">
+                <label htmlFor="log-exp-time">
+                  <Clock size={12} strokeWidth={2} aria-hidden="true" /> Time
+                </label>
+                <input
+                  id="log-exp-time"
+                  type="time"
+                  value={time}
+                  onChange={(e) => setTime(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="ledger-modal-footer">
               <button
                 type="button"
-                onClick={() => {
-                  playSound.pop();
-                  setCategory("misc");
-                }}
-                className={`ledger-cat-choice-chip ${category === "misc" ? "selected" : ""}`}
-                style={category === "misc" ? { backgroundColor: DEFAULT_CATEGORY.bg } : undefined}
+                className="btn-ledger btn-ledger-secondary"
+                onClick={onClose}
+                disabled={isSubmitting}
               >
-                <Receipt size={12} strokeWidth={2.4} />
-                <span>MISC</span>
-                {category === "misc" && <Check size={11} strokeWidth={3} />}
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-ledger btn-ledger-primary"
+                disabled={isSubmitting}
+              >
+                <Plus size={14} strokeWidth={2} aria-hidden="true" />
+                {isSubmitting ? "Saving…" : "Log Expense"}
               </button>
             </div>
-          </div>
-
-          {/* Actions */}
-          <div className="ledger-modal-actions">
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-ledger btn-ledger-secondary"
-            >
-              CANCEL
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting || !amount || parseFloat(amount) <= 0}
-              className="btn-ledger btn-ledger-primary"
-            >
-              <Plus size={13} strokeWidth={3} />
-              {isSubmitting ? "RECORDING..." : "LOG EXPENSE"}
-            </button>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
   );

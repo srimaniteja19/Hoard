@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUserId, AuthError } from "@/lib/session";
-import { deleteDebtPayment } from "@/lib/dal/ledger";
+import { deleteDebtPaymentAndRestoreBalance } from "@/lib/dal/ledger";
 
 export async function DELETE(
   req: NextRequest,
@@ -9,11 +9,15 @@ export async function DELETE(
   try {
     const userId = await requireUserId(req);
     const { id } = await params;
-    const success = await deleteDebtPayment(userId, id);
-    if (!success) {
+    const result = await deleteDebtPaymentAndRestoreBalance(userId, id);
+    if (!result.deleted) {
       return NextResponse.json({ error: "Payment record not found" }, { status: 404 });
     }
-    return NextResponse.json({ success: true });
+    return NextResponse.json({
+      success: true,
+      payment: result.payment,
+      updatedDebt: result.updatedDebt,
+    });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

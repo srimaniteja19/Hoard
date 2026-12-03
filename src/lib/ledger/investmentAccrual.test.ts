@@ -155,4 +155,13 @@ describe("getNextAccrualDate (display-only projection of the next contribution)"
     expect(next.getMonth()).toBe(7); // August
     expect(next.getDate()).toBe(20);
   });
+
+  it("clamps investmentDay=31 to Feb 28 instead of overflowing into March", () => {
+    const notes = encodeAccrualNotes("", "2026-01", "2026-01-31T00:00:00.000Z");
+    const inv = { cadence: "MONTHLY" as const, investmentDay: 31, notes };
+    const next = getNextAccrualDate(inv);
+    expect(next.getFullYear()).toBe(2026);
+    expect(next.getMonth()).toBe(1); // February (0-indexed)
+    expect(next.getDate()).toBe(28);
+  });
 });

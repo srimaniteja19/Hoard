@@ -34,7 +34,12 @@ export async function PATCH(
     if (body.category !== undefined) patchData.category = body.category;
     if (body.value !== undefined) patchData.value = parseFloat(body.value);
     if (body.institution !== undefined) patchData.institution = body.institution ? body.institution.trim() : null;
-    if (body.expectedYield !== undefined) patchData.expectedYield = body.expectedYield ? parseFloat(body.expectedYield) : null;
+    if (body.expectedYield !== undefined) {
+      patchData.expectedYield =
+        body.expectedYield !== null && body.expectedYield !== ""
+          ? parseFloat(body.expectedYield)
+          : null;
+    }
     if (body.notes !== undefined) patchData.notes = body.notes ? body.notes.trim() : null;
 
     const updated = await updateAsset(userId, id, patchData);

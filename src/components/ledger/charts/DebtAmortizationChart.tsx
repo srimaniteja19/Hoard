@@ -18,7 +18,7 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
   activeStrategy,
   extraPayment,
   oneTimeLumpSum = 0,
-  currency = "INR",
+  currency = "USD",
 }) => {
   const [hoveredMonth, setHoveredMonth] = useState<number | null>(null);
 
@@ -45,7 +45,6 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
     [debts]
   );
 
-  // Group month-by-month remaining total balance
   const activeTimeline = useMemo(() => {
     const map = new Map<number, { balance: number; interest: number; payments: number; targetDebt: string }>();
     map.set(0, { balance: initialTotalBalance, interest: 0, payments: 0, targetDebt: "" });
@@ -73,19 +72,22 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
 
   if (debts.length === 0 || initialTotalBalance === 0) return null;
 
-  // Chart dimensions & scaling
   const width = 680;
   const height = 240;
-  const padding = { top: 20, right: 30, bottom: 35, left: 65 };
+  const padding = { top: 20, right: 24, bottom: 32, left: 62 };
   const chartW = width - padding.left - padding.right;
   const chartH = height - padding.top - padding.bottom;
 
-  const maxBalance = initialTotalBalance * 1.05;
+  const maxObserved = Math.max(
+    initialTotalBalance,
+    ...Array.from(activeTimeline.values()).map((v) => v.balance),
+    ...Array.from(minTimeline.values())
+  );
+  const maxBalance = Math.max(100, maxObserved * 1.05);
 
   const getX = (month: number) => padding.left + (month / maxMonths) * chartW;
   const getY = (balance: number) => padding.top + chartH - (Math.max(0, balance) / maxBalance) * chartH;
 
-  // Build SVG Path strings
   const buildPath = (timeline: Map<number, any>, isMin = false) => {
     const points: string[] = [];
     const months = Array.from(timeline.keys()).sort((a, b) => a - b);
@@ -102,13 +104,13 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
 
   const activePathD = buildPath(activeTimeline);
   const minPathD = buildPath(minTimeline, true);
-
-  // Area under active curve
-  const activeAreaD = `${activePathD} L ${getX(activeSim.monthsToPayoff)} ${getY(0)} L ${getX(0)} ${getY(0)} Z`;
+  const activeLastMonth = activeSim.monthsToPayoff;
+  const activeLastBal = activeTimeline.get(activeLastMonth)?.balance ?? 0;
+  const activeAreaD = `${activePathD} L ${getX(activeLastMonth)} ${getY(0)} L ${getX(0)} ${getY(0)} Z`;
 
   const currentMonthIdx = hoveredMonth !== null ? hoveredMonth : Math.min(activeSim.monthsToPayoff, 3);
   const currentActiveData = activeTimeline.get(currentMonthIdx) || {
-    balance: 0,
+    balance: activeLastBal,
     interest: 0,
     payments: 0,
     targetDebt: "",
@@ -116,96 +118,55 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
 
   const sym = getCurrencySymbol(currency);
 
+  const handleScrub = (clientX: number, rect: DOMRect) => {
+    const svgX = ((clientX - rect.left) / rect.width) * width;
+    if (svgX >= padding.left && svgX <= width - padding.right) {
+      const relX = svgX - padding.left;
+      const targetMonth = Math.round((relX / chartW) * maxMonths);
+      setHoveredMonth(Math.min(maxMonths, Math.max(0, targetMonth)));
+    }
+  };
+
   return (
-    <div className="flight-deck-panel">
-      {/* ── Terminal Flight Rail ── */}
-      <div className="flight-deck-rail">
-        <div className="flight-deck-rail-left">
-          <span className="deck-dot dot-red" />
-          <span className="deck-dot dot-yellow" />
-          <span className="deck-dot dot-green" />
-          <span className="flight-deck-rail-title">// DEBT_AMORTIZATION_SIMULATOR</span>
-        </div>
-        <div className="flight-deck-rail-right">
-          <span className="deck-count-pill" style={{ fontSize: "9.5px", padding: "1px 6px" }}>
-            {activeStrategy} ACCELERATION
+    <section className="lg-panel lg-chart-panel" aria-label="Debt amortization chart">
+      <div className="lg-panel-head">
+        <h3>
+          {activeStrategy === "AVALANCHE" ? "Avalanche" : "Snowball"} Payoff vs. Minimums
+        </h3>
+        <div className="lg-chart-inline-legend">
+          <span className="lg-legend-key">
+            <span className="lg-legend-line is-neg" aria-hidden="true" />
+            Minimums only
+          </span>
+          <span className="lg-legend-key">
+            <span className="lg-legend-line is-pos" aria-hidden="true" />
+            Accelerated (+{formatCurrency(extraPayment, 0, currency)}/mo)
           </span>
         </div>
       </div>
 
-      <div className="flight-deck-content">
-        {/* Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
-          <div>
-            <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "10px", fontWeight: 900, textTransform: "uppercase", color: "#666666", letterSpacing: "0.06em", marginBottom: "2px" }}>
-              AMORTIZATION TRAJECTORY &amp; KNOCKOUT HORIZON
-            </div>
-            <div style={{ fontFamily: "var(--display, sans-serif)", fontSize: "20px", fontWeight: 900, letterSpacing: "-0.02em" }}>
-              {activeStrategy} Acceleration vs. Baseline Minimums
-            </div>
-          </div>
-
-          {/* Legend */}
-          <div style={{ display: "flex", gap: "14px", fontFamily: "var(--mono, monospace)", fontSize: "11px", fontWeight: 800 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ width: "12px", height: "4px", background: "#DC2626", border: "1px solid #000", display: "inline-block" }} />
-              <span style={{ color: "#DC2626" }}>Minimums Only</span>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span style={{ width: "12px", height: "4px", background: "#16A34A", border: "1px solid #000", display: "inline-block" }} />
-              <span style={{ color: "#16A34A" }}>
-                Accelerated (+{formatCurrency(extraPayment, 0, currency)}/mo)
-              </span>
-            </div>
-          </div>
-        </div>
-
-      {/* SVG Chart */}
-      <div style={{ width: "100%", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+      <div className="lg-svg-scroll">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          style={{ width: "100%", height: "auto", minWidth: "460px", display: "block" }}
-          onMouseMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            const svgX = ((e.clientX - rect.left) / rect.width) * width;
-            if (svgX >= padding.left && svgX <= width - padding.right) {
-              const relX = svgX - padding.left;
-              const targetMonth = Math.round((relX / chartW) * maxMonths);
-              setHoveredMonth(Math.min(maxMonths, Math.max(0, targetMonth)));
-            }
-          }}
+          className="lg-amort-svg"
+          role="img"
+          aria-label="Debt balance projection over months"
+          onMouseMove={(e) => handleScrub(e.clientX, e.currentTarget.getBoundingClientRect())}
           onTouchStart={(e) => {
-            const touch = e.touches[0];
-            if (!touch) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            const svgX = ((touch.clientX - rect.left) / rect.width) * width;
-            if (svgX >= padding.left && svgX <= width - padding.right) {
-              const relX = svgX - padding.left;
-              const targetMonth = Math.round((relX / chartW) * maxMonths);
-              setHoveredMonth(Math.min(maxMonths, Math.max(0, targetMonth)));
-            }
+            if (e.touches[0]) handleScrub(e.touches[0].clientX, e.currentTarget.getBoundingClientRect());
           }}
           onTouchMove={(e) => {
-            const touch = e.touches[0];
-            if (!touch) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            const svgX = ((touch.clientX - rect.left) / rect.width) * width;
-            if (svgX >= padding.left && svgX <= width - padding.right) {
-              const relX = svgX - padding.left;
-              const targetMonth = Math.round((relX / chartW) * maxMonths);
-              setHoveredMonth(Math.min(maxMonths, Math.max(0, targetMonth)));
-            }
+            if (e.touches[0]) handleScrub(e.touches[0].clientX, e.currentTarget.getBoundingClientRect());
           }}
           onMouseLeave={() => setHoveredMonth(null)}
         >
           <defs>
             <linearGradient id="activeDebtGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#16A34A" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#16A34A" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="var(--lime)" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="var(--lime)" stopOpacity="0.02" />
             </linearGradient>
           </defs>
 
-          {/* Grid lines */}
           {[0, 0.25, 0.5, 0.75, 1].map((pct) => {
             const y = padding.top + chartH * (1 - pct);
             const val = maxBalance * pct;
@@ -216,71 +177,65 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
                   y1={y}
                   x2={width - padding.right}
                   y2={y}
-                  stroke="rgba(0,0,0,0.08)"
+                  stroke="var(--ink)"
+                  strokeOpacity="0.1"
                   strokeDasharray="3 3"
                 />
                 <text
                   x={padding.left - 8}
                   y={y + 3}
                   textAnchor="end"
-                  fontFamily="var(--mono, monospace)"
+                  fontFamily="var(--mono)"
                   fontSize="9.5"
-                  fill="#777777"
+                  fill="var(--ink)"
+                  opacity="0.58"
                 >
-                  {sym}{val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toFixed(0)}
+                  {sym}
+                  {val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toFixed(0)}
                 </text>
               </g>
             );
           })}
 
-          {/* X Axis Month Labels */}
           {[0, Math.round(maxMonths / 3), Math.round((maxMonths * 2) / 3), maxMonths].map((m) => (
             <text
               key={m}
               x={getX(m)}
               y={height - 10}
               textAnchor="middle"
-              fontFamily="var(--mono, monospace)"
+              fontFamily="var(--mono)"
               fontSize="9.5"
-              fill="#777777"
+              fill="var(--ink)"
+              opacity="0.58"
             >
               Mo {m}
             </text>
           ))}
 
-          {/* Area Fill for Accelerated Payoff */}
           <path d={activeAreaD} fill="url(#activeDebtGradient)" />
+          <path d={minPathD} fill="none" stroke="var(--pink)" strokeWidth="2" strokeDasharray="4 4" />
+          <path d={activePathD} fill="none" stroke="var(--lime)" strokeWidth="2.5" />
 
-          {/* Minimums Trajectory (Red Dashed Line) */}
-          <path
-            d={minPathD}
-            fill="none"
-            stroke="#DC2626"
-            strokeWidth="2"
-            strokeDasharray="4 4"
-          />
-
-          {/* Accelerated Trajectory (Green Solid Line) */}
-          <path
-            d={activePathD}
-            fill="none"
-            stroke="#16A34A"
-            strokeWidth="2.5"
-          />
-
-          {/* Milestones Points on Curve */}
           {activeSim.payoffMilestones.map((m) => {
             const mX = getX(m.payoffMonth);
             const mY = getY(0);
             return (
               <g key={m.debtId}>
-                <circle cx={mX} cy={mY} r="4.5" fill="#16A34A" stroke="#FFFFFF" strokeWidth="1.5" />
-                <line x1={mX} y1={padding.top} x2={mX} y2={mY} stroke="#16A34A" strokeWidth="1" strokeDasharray="2 2" opacity="0.6" />
+                <circle cx={mX} cy={mY} r="4.5" fill="var(--lime)" stroke="var(--card)" strokeWidth="1.5" />
+                <line
+                  x1={mX}
+                  y1={padding.top}
+                  x2={mX}
+                  y2={mY}
+                  stroke="var(--lime)"
+                  strokeWidth="1"
+                  strokeDasharray="2 2"
+                  opacity="0.55"
+                />
               </g>
             );
           })}
 
-          {/* Interactive Hover Vertical Scrubber */}
           {hoveredMonth !== null && (
             <g>
               <line
@@ -288,7 +243,8 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
                 y1={padding.top}
                 x2={getX(hoveredMonth)}
                 y2={padding.top + chartH}
-                stroke="var(--ink, #0A0A0A)"
+                stroke="var(--ink)"
+                strokeOpacity="0.45"
                 strokeWidth="1.5"
                 strokeDasharray="2 2"
               />
@@ -296,8 +252,8 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
                 cx={getX(hoveredMonth)}
                 cy={getY(currentActiveData.balance)}
                 r="5"
-                fill="#16A34A"
-                stroke="var(--ink, #0A0A0A)"
+                fill="var(--lime)"
+                stroke="var(--ink)"
                 strokeWidth="2"
               />
             </g>
@@ -305,39 +261,24 @@ export const DebtAmortizationChart: React.FC<DebtAmortizationChartProps> = ({
         </svg>
       </div>
 
-      {/* ── Interactive Readout Bar ── */}
-      <div
-        style={{
-          background: "#F8FAFC",
-          border: "2px solid var(--ink, #0A0A0A)",
-          boxShadow: "2.5px 2.5px 0 var(--ink, #0A0A0A)",
-          padding: "11px 16px",
-          borderRadius: "2px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "10px",
-          fontFamily: "var(--mono, monospace)",
-          fontSize: "11px",
-        }}
-      >
-        <div>
-          <span>INSPECTING: <b style={{ background: "#0A0A0A", color: "#FFE600", padding: "1px 5px", borderRadius: "2px" }}>MONTH {currentMonthIdx}</b></span>
+      <div className="lg-chart-scrubber-bar">
+        <div className="lg-chart-scrubber-bar__left">
+          <span className="lg-pill">Month {currentMonthIdx}</span>
           {currentActiveData.targetDebt && (
-            <span style={{ color: "#166534", marginLeft: "12px", fontWeight: 800 }}>
-              Targeting: <b>{currentActiveData.targetDebt}</b>
+            <span className="lg-inline-meta">
+              Targeting <b>{currentActiveData.targetDebt}</b>
             </span>
           )}
         </div>
-        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-          <span>Remaining Balance: <b style={{ color: "#DC2626" }}>{formatCurrency(currentActiveData.balance, 0, currency)}</b></span>
-          <span style={{ color: "#16A34A", fontWeight: 800 }}>
-            Total Interest Saved vs Min: <b>{formatCurrency(activeSim.interestSavedVsMinimums, 0, currency)}</b>
+        <div className="lg-chart-scrubber-bar__right">
+          <span>
+            Remaining: <b className="is-neg">{formatCurrency(currentActiveData.balance, 0, currency)}</b>
+          </span>
+          <span>
+            Interest saved: <b className="is-pos">{formatCurrency(activeSim.interestSavedVsMinimums, 0, currency)}</b>
           </span>
         </div>
       </div>
-      </div>
-    </div>
+    </section>
   );
 };

@@ -73,14 +73,20 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Investment not found" }, { status: 404 });
     }
 
+    let latestInvestment = updated;
+    let syncedAsset = null;
     try {
       const { syncInvestmentWithNetWorthAsset } = await import("@/lib/ledger/investmentAccrual");
-      await syncInvestmentWithNetWorthAsset(userId, updated);
+      const synced = await syncInvestmentWithNetWorthAsset(userId, updated);
+      if (synced) {
+        latestInvestment = synced.investment;
+        syncedAsset = synced.asset;
+      }
     } catch (e) {
       console.warn("[investments/PATCH] Auto-sync to asset warning:", e);
     }
 
-    return NextResponse.json(updated);
+    return NextResponse.json({ ...latestInvestment, syncedAsset });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

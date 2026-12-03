@@ -45,7 +45,20 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanAmount = Math.round(amount * 100) / 100;
-    const newBalance = Math.round(Math.max(0, debt.balance - cleanAmount) * 100) / 100;
+    const interestPortion = Math.round(Math.max(0, parseFloat(body.interestPortion) || 0) * 100) / 100;
+    const rawPrincipal =
+      body.principalPortion !== undefined && !isNaN(parseFloat(body.principalPortion))
+        ? Math.round(Math.max(0, parseFloat(body.principalPortion)) * 100) / 100
+        : Math.round(Math.max(0, cleanAmount - interestPortion) * 100) / 100;
+
+    const isFullPayoff =
+      Boolean(body.isFullPayoff) || cleanAmount >= debt.balance + interestPortion - 0.01;
+    const effectivePrincipal = isFullPayoff
+      ? Math.round(debt.balance * 100) / 100
+      : Math.min(debt.balance, rawPrincipal);
+    const newBalance = isFullPayoff
+      ? 0
+      : Math.round(Math.max(0, debt.balance - effectivePrincipal) * 100) / 100;
     const isPaidOff = newBalance <= 0;
 
     // 1. Update the debt balance & payoff status
@@ -60,8 +73,8 @@ export async function POST(req: NextRequest) {
       debtId: debt.id,
       debtName: debt.name,
       amount: cleanAmount,
-      interestPortion: Math.round((parseFloat(body.interestPortion) || 0) * 100) / 100,
-      principalPortion: Math.round((parseFloat(body.principalPortion) || 0) * 100) / 100,
+      interestPortion,
+      principalPortion: effectivePrincipal,
       remainingBalance: newBalance,
       label: body.label ? String(body.label).trim() : "Payment",
     });

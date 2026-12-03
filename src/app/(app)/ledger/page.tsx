@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useMemo, useRef, Suspense } from "react";
 import {
   LucideIcon,
   Landmark,
@@ -12,6 +12,9 @@ import {
   TrendingUp,
   Coins,
   Receipt,
+  ChevronDown,
+  X,
+  AlertCircle,
 } from "lucide-react";
 import { AppPage } from "@/components/chrome/AppPage";
 import { AppLoading } from "@/components/chrome/AppLoading";
@@ -25,6 +28,8 @@ import {
   FinancialInvestmentRow,
   FinancialDailyExpenseRow,
   FinancialDebtPaymentRow,
+  AssetCategory,
+  InvestmentAssetType,
 } from "@/lib/ledger/types";
 import { LedgerOverview } from "@/components/ledger/LedgerOverview";
 import { DailyExpenseTracker } from "@/components/ledger/DailyExpenseTracker";
@@ -34,9 +39,9 @@ import { DebtPayoffTracker } from "@/components/ledger/DebtPayoffTracker";
 import { CashFlowPlanner } from "@/components/ledger/CashFlowPlanner";
 import { AssetsNetWorth } from "@/components/ledger/AssetsNetWorth";
 import { AddSubscriptionModal } from "@/components/ledger/AddSubscriptionModal";
-import { AddInvestmentModal } from "@/components/ledger/AddInvestmentModal";
+import { AddInvestmentModal, type InvestmentPrefill } from "@/components/ledger/AddInvestmentModal";
 import { AddDebtModal } from "@/components/ledger/AddDebtModal";
-import { AddAssetModal } from "@/components/ledger/AddAssetModal";
+import { AddAssetModal, type AssetPrefill } from "@/components/ledger/AddAssetModal";
 import { AddIncomeModal } from "@/components/ledger/AddIncomeModal";
 import { LedgerAuditModal } from "@/components/ledger/LedgerAuditModal";
 import { FireFreedomWarRoom } from "@/components/ledger/FireFreedomWarRoom";
@@ -49,10 +54,12 @@ import { calculateInvestmentMetrics } from "@/lib/ledger/investmentMetrics";
 import { calculateCashFlow } from "@/lib/ledger/cashFlow";
 import { calculateDebtPayoff } from "@/lib/ledger/debtPayoff";
 import { calculateDailyMetrics } from "@/lib/ledger/dailyExpenses";
+import { removeCyclePayment } from "@/lib/ledger/debtCycleTracker";
 import { playSound } from "@/lib/sound";
-import { useMemo } from "react";
 
 type LedgerTab = "OVERVIEW" | "DAILY" | "SUBSCRIPTIONS" | "INVESTMENTS" | "DEBTS" | "CASHFLOW" | "NETWORTH";
+const PINNED_STORAGE_KEY = "hoard_ledger_pinned_bulletin_items";
+const DEFAULT_PINNED_IDS = ["GOLD_24K", "SILVER_999", "bitcoin", "ethereum"];
 
 function LedgerContent() {
   const [overview, setOverview] = useState<FinancialOverviewPayload | null>(null);
@@ -96,6 +103,44 @@ function LedgerContent() {
   const [isSurplusSweeperOpen, setIsSurplusSweeperOpen] = useState(false);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [isMarketOracleOpen, setIsMarketOracleOpen] = useState(false);
+  const [isQuickAddMenuOpen, setIsQuickAddMenuOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [assetPrefill, setAssetPrefill] = useState<AssetPrefill | null>(null);
+  const [investmentPrefill, setInvestmentPrefill] = useState<InvestmentPrefill | null>(null);
+  const [pinnedTickerIds, setPinnedTickerIds] = useState<string[]>(DEFAULT_PINNED_IDS);
+  const quickAddRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(PINNED_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setPinnedTickerIds(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isQuickAddMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (quickAddRef.current && !quickAddRef.current.contains(e.target as Node)) {
+        setIsQuickAddMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsQuickAddMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isQuickAddMenuOpen]);
 
   const fetchOverview = async (silent = false) => {
     try {
@@ -136,11 +181,11 @@ function LedgerContent() {
     debtPayments: FinancialDebtPaymentRow[] = overview?.debtPayments || []
   ): FinancialOverviewPayload => {
     const inrRate = overview?.fxSnapshot?.inrPerUsd;
-    const subscriptionMetrics = calculateSubscriptionMetrics(subs);
+    const subscriptionMetrics = calculateSubscriptionMetrics(subs, inrRate);
     const investmentMetrics = calculateInvestmentMetrics(investments, inrRate);
     const { cashFlow, netWorth } = calculateCashFlow(incomes, subs, debts, assets, investments, inrRate);
-    const avalanchePayoff = calculateDebtPayoff(debts, "AVALANCHE", 100);
-    const snowballPayoff = calculateDebtPayoff(debts, "SNOWBALL", 100);
+    const avalanchePayoff = calculateDebtPayoff(debts, "AVALANCHE", 0);
+    const snowballPayoff = calculateDebtPayoff(debts, "SNOWBALL", 0);
     const dailyMetrics = calculateDailyMetrics({
       incomes,
       subscriptions: subs,
@@ -203,7 +248,8 @@ function LedgerContent() {
         overview.incomes,
         overview.investments || [],
         overview.latestAudit,
-        newDaily
+        newDaily,
+        overview.debtPayments || []
       )
     );
   };
@@ -219,7 +265,8 @@ function LedgerContent() {
         overview.incomes,
         overview.investments || [],
         overview.latestAudit,
-        newDaily
+        newDaily,
+        overview.debtPayments || []
       )
     );
   };
@@ -229,7 +276,16 @@ function LedgerContent() {
     if (!overview) return;
     const newSubs = [sub, ...overview.subscriptions];
     setOverview(
-      recomputeOverview(newSubs, overview.debts, overview.assets, overview.incomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        newSubs,
+        overview.debts,
+        overview.assets,
+        overview.incomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -237,7 +293,16 @@ function LedgerContent() {
     if (!overview) return;
     const newSubs = overview.subscriptions.map((s) => (s.id === updated.id ? updated : s));
     setOverview(
-      recomputeOverview(newSubs, overview.debts, overview.assets, overview.incomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        newSubs,
+        overview.debts,
+        overview.assets,
+        overview.incomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -245,63 +310,71 @@ function LedgerContent() {
     if (!overview) return;
     const newSubs = overview.subscriptions.filter((s) => s.id !== id);
     setOverview(
-      recomputeOverview(newSubs, overview.debts, overview.assets, overview.incomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        newSubs,
+        overview.debts,
+        overview.assets,
+        overview.incomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
+  };
+
+  const upsertSyncedAsset = (
+    currentAssets: FinancialAssetRow[],
+    syncedAsset?: FinancialAssetRow | null
+  ): FinancialAssetRow[] => {
+    if (!syncedAsset) return currentAssets;
+    const exists = currentAssets.some((a) => a.id === syncedAsset.id);
+    if (exists) {
+      return currentAssets.map((a) => (a.id === syncedAsset.id ? syncedAsset : a));
+    }
+    return [syncedAsset, ...currentAssets];
   };
 
   // Handlers for Recurring Investments
-  const handleInvestmentCreated = (inv: FinancialInvestmentRow) => {
+  const handleInvestmentCreated = (
+    invPayload: FinancialInvestmentRow & { syncedAsset?: FinancialAssetRow | null }
+  ) => {
     if (!overview) return;
+    const { syncedAsset, ...inv } = invPayload;
     const newInvestments = [inv, ...(overview.investments || [])];
-    const assetName = inv.platform ? `${inv.platform} - ${inv.name}` : inv.name;
-    const existingAsset = overview.assets.find(
-      (a) => a.id === inv.targetAssetId || a.name.toLowerCase() === assetName.toLowerCase()
-    );
-    let newAssets = overview.assets;
-    if (existingAsset) {
-      newAssets = overview.assets.map((a) =>
-        a.id === existingAsset.id ? { ...a, value: inv.currentValuation || 0 } : a
-      );
-    } else if (inv.currentValuation && inv.currentValuation > 0) {
-      newAssets = [
-        {
-          id: inv.targetAssetId || `asset-${inv.id}`,
-          userId: inv.userId,
-          name: assetName,
-          category: "INVESTMENT",
-          value: inv.currentValuation,
-          institution: inv.platform || null,
-          expectedYield: inv.expectedReturnRate ?? null,
-          notes: `Auto-linked from Recurring SIP: ${inv.name}`,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        },
-        ...overview.assets,
-      ];
-    }
+    const newAssets = upsertSyncedAsset(overview.assets, syncedAsset);
     setOverview(
-      recomputeOverview(overview.subscriptions, overview.debts, newAssets, overview.incomes, newInvestments, overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        overview.debts,
+        newAssets,
+        overview.incomes,
+        newInvestments,
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
-  const handleInvestmentUpdated = (updated: FinancialInvestmentRow) => {
+  const handleInvestmentUpdated = (
+    updatedPayload: FinancialInvestmentRow & { syncedAsset?: FinancialAssetRow | null }
+  ) => {
     if (!overview) return;
+    const { syncedAsset, ...updated } = updatedPayload;
     const newInvestments = (overview.investments || []).map((i) => (i.id === updated.id ? updated : i));
-    const assetName = updated.platform ? `${updated.platform} - ${updated.name}` : updated.name;
-    const newAssets = overview.assets.map((a) => {
-      if (updated.targetAssetId && a.id === updated.targetAssetId) {
-        return { ...a, value: updated.currentValuation || 0 };
-      }
-      if (
-        a.name.toLowerCase() === updated.name.toLowerCase() ||
-        a.name.toLowerCase() === assetName.toLowerCase()
-      ) {
-        return { ...a, value: updated.currentValuation || 0 };
-      }
-      return a;
-    });
+    const newAssets = upsertSyncedAsset(overview.assets, syncedAsset);
     setOverview(
-      recomputeOverview(overview.subscriptions, overview.debts, newAssets, overview.incomes, newInvestments, overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        overview.debts,
+        newAssets,
+        overview.incomes,
+        newInvestments,
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -309,8 +382,18 @@ function LedgerContent() {
     if (!overview) return;
     const newInvestments = (overview.investments || []).filter((i) => i.id !== id);
     setOverview(
-      recomputeOverview(overview.subscriptions, overview.debts, overview.assets, overview.incomes, newInvestments, overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        overview.debts,
+        overview.assets,
+        overview.incomes,
+        newInvestments,
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
+    void fetchOverview(true);
   };
 
   // Handlers for Debts
@@ -318,7 +401,16 @@ function LedgerContent() {
     if (!overview) return;
     const newDebts = [debt, ...overview.debts];
     setOverview(
-      recomputeOverview(overview.subscriptions, newDebts, overview.assets, overview.incomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        newDebts,
+        overview.assets,
+        overview.incomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -326,7 +418,16 @@ function LedgerContent() {
     if (!overview) return;
     const newDebts = overview.debts.map((d) => (d.id === updated.id ? updated : d));
     setOverview(
-      recomputeOverview(overview.subscriptions, newDebts, overview.assets, overview.incomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        newDebts,
+        overview.assets,
+        overview.incomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -334,7 +435,16 @@ function LedgerContent() {
     if (!overview) return;
     const newDebts = overview.debts.filter((d) => d.id !== id);
     setOverview(
-      recomputeOverview(overview.subscriptions, newDebts, overview.assets, overview.incomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        newDebts,
+        overview.assets,
+        overview.incomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -358,16 +468,40 @@ function LedgerContent() {
 
   const handleDebtPaymentDeleted = async (paymentId: string) => {
     if (!overview) return;
+    setActionError(null);
     try {
       const res = await fetch(`/api/financial/debts/payments/${paymentId}`, {
         method: "DELETE",
       });
-      if (!res.ok) throw new Error("Failed to delete payment");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || "Failed to delete payment record");
+      }
+      const data: {
+        payment?: FinancialDebtPaymentRow | null;
+        updatedDebt?: FinancialDebtRow | null;
+      } = await res.json();
+
+      if (data.payment) {
+        const parentDebt = overview.debts.find((d) => d.id === data.payment!.debtId);
+        removeCyclePayment(
+          data.payment.debtId,
+          data.payment.amount,
+          data.payment.interestPortion,
+          data.payment.principalPortion,
+          parentDebt?.dueDay || 1
+        );
+      }
+
       const newPayments = (overview.debtPayments || []).filter((p) => p.id !== paymentId);
+      const newDebts = data.updatedDebt
+        ? overview.debts.map((d) => (d.id === data.updatedDebt!.id ? data.updatedDebt! : d))
+        : overview.debts;
+
       setOverview(
         recomputeOverview(
           overview.subscriptions,
-          overview.debts,
+          newDebts,
           overview.assets,
           overview.incomes,
           overview.investments || [],
@@ -377,7 +511,8 @@ function LedgerContent() {
         )
       );
     } catch (err) {
-      console.error("Error deleting debt payment:", err);
+      const msg = err instanceof Error ? err.message : "Could not delete debt payment.";
+      setActionError(msg);
     }
   };
 
@@ -386,7 +521,16 @@ function LedgerContent() {
     if (!overview) return;
     const newAssets = [asset, ...overview.assets];
     setOverview(
-      recomputeOverview(overview.subscriptions, overview.debts, newAssets, overview.incomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        overview.debts,
+        newAssets,
+        overview.incomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -394,7 +538,16 @@ function LedgerContent() {
     if (!overview) return;
     const newAssets = overview.assets.map((a) => (a.id === updated.id ? updated : a));
     setOverview(
-      recomputeOverview(overview.subscriptions, overview.debts, newAssets, overview.incomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        overview.debts,
+        newAssets,
+        overview.incomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -402,7 +555,16 @@ function LedgerContent() {
     if (!overview) return;
     const newAssets = overview.assets.filter((a) => a.id !== id);
     setOverview(
-      recomputeOverview(overview.subscriptions, overview.debts, newAssets, overview.incomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        overview.debts,
+        newAssets,
+        overview.incomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -411,7 +573,16 @@ function LedgerContent() {
     if (!overview) return;
     const newIncomes = [income, ...overview.incomes];
     setOverview(
-      recomputeOverview(overview.subscriptions, overview.debts, overview.assets, newIncomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        overview.debts,
+        overview.assets,
+        newIncomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -419,7 +590,16 @@ function LedgerContent() {
     if (!overview) return;
     const newIncomes = overview.incomes.map((i) => (i.id === updated.id ? updated : i));
     setOverview(
-      recomputeOverview(overview.subscriptions, overview.debts, overview.assets, newIncomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        overview.debts,
+        overview.assets,
+        newIncomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -427,7 +607,16 @@ function LedgerContent() {
     if (!overview) return;
     const newIncomes = overview.incomes.filter((i) => i.id !== id);
     setOverview(
-      recomputeOverview(overview.subscriptions, overview.debts, overview.assets, newIncomes, overview.investments || [], overview.latestAudit)
+      recomputeOverview(
+        overview.subscriptions,
+        overview.debts,
+        overview.assets,
+        newIncomes,
+        overview.investments || [],
+        overview.latestAudit,
+        overview.dailyExpenses || [],
+        overview.debtPayments || []
+      )
     );
   };
 
@@ -456,16 +645,16 @@ function LedgerContent() {
   }> = [
     {
       id: "OVERVIEW",
-      label: "OVERVIEW",
-      shortLabel: "OVERVIEW",
+      label: "Overview",
+      shortLabel: "Overview",
       icon: LayoutDashboard,
       shortcut: "1",
       colorKey: "overview",
     },
     {
       id: "DAILY",
-      label: "DAILY EXPENSES",
-      shortLabel: "DAILY",
+      label: "Daily Expenses",
+      shortLabel: "Daily",
       icon: Receipt,
       count: overview?.dailyExpenses?.length || 0,
       shortcut: "2",
@@ -473,8 +662,8 @@ function LedgerContent() {
     },
     {
       id: "SUBSCRIPTIONS",
-      label: "SUBSCRIPTIONS",
-      shortLabel: "SUBS",
+      label: "Subscriptions",
+      shortLabel: "Subs",
       icon: Repeat,
       count: overview?.subscriptions?.length || 0,
       shortcut: "3",
@@ -482,8 +671,8 @@ function LedgerContent() {
     },
     {
       id: "INVESTMENTS",
-      label: "INVESTMENTS",
-      shortLabel: "INVEST",
+      label: "Investments",
+      shortLabel: "Invest",
       icon: Coins,
       count: overview?.investments?.length || 0,
       shortcut: "4",
@@ -491,8 +680,8 @@ function LedgerContent() {
     },
     {
       id: "DEBTS",
-      label: "DEBT PAYOFF",
-      shortLabel: "DEBTS",
+      label: "Debt Payoff",
+      shortLabel: "Debts",
       icon: CreditCard,
       count: overview?.debts?.length || 0,
       shortcut: "5",
@@ -500,8 +689,8 @@ function LedgerContent() {
     },
     {
       id: "CASHFLOW",
-      label: "CASH FLOW",
-      shortLabel: "CASH",
+      label: "Cash Flow",
+      shortLabel: "Cash",
       icon: TrendingUp,
       count: overview?.incomes?.length || 0,
       shortcut: "6",
@@ -509,8 +698,8 @@ function LedgerContent() {
     },
     {
       id: "NETWORTH",
-      label: "NET WORTH",
-      shortLabel: "NET WORTH",
+      label: "Net Worth",
+      shortLabel: "Net Worth",
       icon: Landmark,
       count: overview?.assets?.length || 0,
       shortcut: "7",
@@ -551,13 +740,58 @@ function LedgerContent() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  const primaryAddLabel = useMemo(() => {
+    switch (activeTab) {
+      case "DAILY":
+        return "Log expense";
+      case "SUBSCRIPTIONS":
+        return "Add subscription";
+      case "INVESTMENTS":
+        return "Add investment";
+      case "DEBTS":
+        return "Add debt";
+      case "CASHFLOW":
+        return "Add income";
+      case "NETWORTH":
+        return "Add asset";
+      default:
+        return "Add entry";
+    }
+  }, [activeTab]);
+
+  const handlePrimaryAdd = () => {
+    playSound.click();
+    if (activeTab === "DAILY") {
+      setIsAddDailyExpenseOpen(true);
+    } else if (activeTab === "SUBSCRIPTIONS") {
+      setEditingSub(null);
+      setIsAddSubOpen(true);
+    } else if (activeTab === "INVESTMENTS") {
+      setEditingInvestment(null);
+      setInvestmentPrefill(null);
+      setIsAddInvestmentOpen(true);
+    } else if (activeTab === "DEBTS") {
+      setEditingDebt(null);
+      setIsAddDebtOpen(true);
+    } else if (activeTab === "NETWORTH") {
+      setEditingAsset(null);
+      setAssetPrefill(null);
+      setIsAddAssetOpen(true);
+    } else if (activeTab === "CASHFLOW") {
+      setEditingIncome(null);
+      setIsAddIncomeOpen(true);
+    } else {
+      setIsQuickAddMenuOpen((v) => !v);
+    }
+  };
+
   return (
     <div className="ledger-container">
       {/* ── HEADER MASTHEAD ── */}
       <header className="ledger-masthead">
         <div className="ledger-title-group">
           <div className="ledger-title-row">
-            <h1>Financial Ledger</h1>
+            <h2 className="ledger-page-title">Financial Ledger</h2>
             <span className="ledger-tagline-badge">{totalRecords} entries</span>
           </div>
           <p className="ledger-subtitle">
@@ -574,39 +808,121 @@ function LedgerContent() {
               setIsAuditModalOpen(true);
             }}
           >
-            <Sparkles size={13} aria-hidden="true" />
-            AI Auditor
+            <Sparkles size={14} aria-hidden="true" />
+            AI Audit
           </button>
-          <button
-            type="button"
-            className="btn-ledger btn-ledger-primary"
-            onClick={() => {
-              playSound.click();
-              if (activeTab === "DAILY") {
-                setIsAddDailyExpenseOpen(true);
-              } else if (activeTab === "SUBSCRIPTIONS") {
-                setEditingSub(null);
-                setIsAddSubOpen(true);
-              } else if (activeTab === "INVESTMENTS") {
-                setEditingInvestment(null);
-                setIsAddInvestmentOpen(true);
-              } else if (activeTab === "DEBTS") {
-                setEditingDebt(null);
-                setIsAddDebtOpen(true);
-              } else if (activeTab === "NETWORTH") {
-                setEditingAsset(null);
-                setIsAddAssetOpen(true);
-              } else {
-                setEditingIncome(null);
-                setIsAddIncomeOpen(true);
-              }
-            }}
-          >
-            <Plus size={13} aria-hidden="true" />
-            Add entry
-          </button>
+
+          <div className="lg-quick-add-wrap" ref={quickAddRef}>
+            <button
+              type="button"
+              className="btn-ledger btn-ledger-primary"
+              aria-expanded={activeTab === "OVERVIEW" ? isQuickAddMenuOpen : undefined}
+              aria-haspopup={activeTab === "OVERVIEW" ? "menu" : undefined}
+              onClick={handlePrimaryAdd}
+            >
+              <Plus size={14} aria-hidden="true" />
+              <span>{primaryAddLabel}</span>
+              {activeTab === "OVERVIEW" && <ChevronDown size={13} aria-hidden="true" />}
+            </button>
+
+            {activeTab === "OVERVIEW" && isQuickAddMenuOpen && (
+              <div className="lg-quick-add-menu" role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsQuickAddMenuOpen(false);
+                    setActiveTab("DAILY");
+                    setIsAddDailyExpenseOpen(true);
+                  }}
+                >
+                  <Receipt size={14} aria-hidden="true" />
+                  <span>Daily expense</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsQuickAddMenuOpen(false);
+                    setEditingSub(null);
+                    setIsAddSubOpen(true);
+                  }}
+                >
+                  <Repeat size={14} aria-hidden="true" />
+                  <span>Subscription</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsQuickAddMenuOpen(false);
+                    setEditingInvestment(null);
+                    setInvestmentPrefill(null);
+                    setIsAddInvestmentOpen(true);
+                  }}
+                >
+                  <Coins size={14} aria-hidden="true" />
+                  <span>Recurring investment</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsQuickAddMenuOpen(false);
+                    setEditingDebt(null);
+                    setIsAddDebtOpen(true);
+                  }}
+                >
+                  <CreditCard size={14} aria-hidden="true" />
+                  <span>Debt account</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsQuickAddMenuOpen(false);
+                    setEditingIncome(null);
+                    setIsAddIncomeOpen(true);
+                  }}
+                >
+                  <TrendingUp size={14} aria-hidden="true" />
+                  <span>Income stream</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setIsQuickAddMenuOpen(false);
+                    setEditingAsset(null);
+                    setAssetPrefill(null);
+                    setIsAddAssetOpen(true);
+                  }}
+                >
+                  <Landmark size={14} aria-hidden="true" />
+                  <span>Asset / holding</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
+
+      {actionError && (
+        <div className="lg-inline-alert is-error" role="alert">
+          <div className="lg-inline-alert__msg">
+            <AlertCircle size={15} aria-hidden="true" />
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            className="lg-icon-btn"
+            onClick={() => setActionError(null)}
+            aria-label="Dismiss error"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* ── SEGMENTED NAVIGATION TABS ── */}
       <nav className="ledger-nav-deck" aria-label="Ledger Sections">
@@ -670,6 +986,7 @@ function LedgerContent() {
               overview={overview}
               currency={primaryCurrency}
               investmentCurrency={investmentCurrency}
+              pinnedTickerIds={pinnedTickerIds}
               onNavigateTab={(tab) => {
                 playSound.click();
                 setActiveTab(tab);
@@ -684,7 +1001,12 @@ function LedgerContent() {
               }}
               onAddAsset={() => {
                 setEditingAsset(null);
+                setAssetPrefill(null);
                 setIsAddAssetOpen(true);
+              }}
+              onAddIncome={() => {
+                setEditingIncome(null);
+                setIsAddIncomeOpen(true);
               }}
               onOpenAudit={() => setIsAuditModalOpen(true)}
               onOpenFireWarRoom={() => setIsFireWarRoomOpen(true)}
@@ -817,10 +1139,12 @@ function LedgerContent() {
         onClose={() => {
           setIsAddInvestmentOpen(false);
           setEditingInvestment(null);
+          setInvestmentPrefill(null);
         }}
         onCreated={handleInvestmentCreated}
         onUpdated={handleInvestmentUpdated}
         investmentToEdit={editingInvestment}
+        prefill={investmentPrefill}
       />
 
       <AddDebtModal
@@ -839,10 +1163,12 @@ function LedgerContent() {
         onClose={() => {
           setIsAddAssetOpen(false);
           setEditingAsset(null);
+          setAssetPrefill(null);
         }}
         onCreated={handleAssetCreated}
         onUpdated={handleAssetUpdated}
         assetToEdit={editingAsset}
+        prefill={assetPrefill}
       />
 
       <AddIncomeModal
@@ -868,6 +1194,7 @@ function LedgerContent() {
         onClose={() => setIsFireWarRoomOpen(false)}
         currentNetWorth={overview?.metrics.netWorth.netWorth || 0}
         monthlyExpenses={(overview?.metrics.cashFlow.monthlySubscriptions || 0) + (overview?.metrics.cashFlow.monthlyDebtMinimums || 0)}
+        loggedMonthlyLivingSpend={overview?.metrics.dailyMetrics?.totalSpentThisMonth || 0}
         monthlySurplus={overview?.metrics.cashFlow.monthlyNetSurplus || 0}
         currency={primaryCurrency}
         inrRate={overview?.fxSnapshot?.inrPerUsd || 86.85}
@@ -883,6 +1210,22 @@ function LedgerContent() {
             investments={overview.investments || []}
             inrRate={overview.fxSnapshot?.inrPerUsd || 86.85}
             currency={primaryCurrency}
+            onNavigateTab={(tab) => {
+              setIsSurplusSweeperOpen(false);
+              setActiveTab(tab);
+            }}
+            onAddInvestment={() => {
+              setIsSurplusSweeperOpen(false);
+              setEditingInvestment(null);
+              setInvestmentPrefill(null);
+              setIsAddInvestmentOpen(true);
+            }}
+            onAddAsset={() => {
+              setIsSurplusSweeperOpen(false);
+              setEditingAsset(null);
+              setAssetPrefill(null);
+              setIsAddAssetOpen(true);
+            }}
           />
 
           <ThermalReceiptModal
@@ -898,6 +1241,29 @@ function LedgerContent() {
             onClose={() => setIsMarketOracleOpen(false)}
             investments={overview.investments || []}
             inrRate={overview.fxSnapshot?.inrPerUsd || 86.85}
+            onPinnedChange={setPinnedTickerIds}
+            onAddAsAsset={(name, price, curr, cat) => {
+              setIsMarketOracleOpen(false);
+              setEditingAsset(null);
+              setAssetPrefill({
+                name,
+                value: price,
+                currency: curr,
+                category: (cat as AssetCategory) || "INVESTMENT",
+              });
+              setIsAddAssetOpen(true);
+            }}
+            onAddAsInvestment={(name, amount, curr, assetType) => {
+              setIsMarketOracleOpen(false);
+              setEditingInvestment(null);
+              setInvestmentPrefill({
+                name,
+                amount,
+                currency: curr,
+                assetType: (assetType as InvestmentAssetType) || "STOCKS_ETF",
+              });
+              setIsAddInvestmentOpen(true);
+            }}
           />
         </>
       )}

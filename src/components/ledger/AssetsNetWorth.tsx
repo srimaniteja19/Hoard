@@ -1,374 +1,451 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import {
+  ASSET_CATEGORIES,
   FinancialAssetRow,
   NetWorthSummary,
-  AssetCategory,
 } from "@/lib/ledger/types";
 import {
-  formatCurrency,
-  getCurrencySymbol,
-  getAssetCurrency,
   cleanNotesText,
+  formatCurrency,
+  getAssetCurrency,
 } from "@/lib/ledger/formatters";
-import { convertToUsd } from "@/lib/ledger/fx";
 import { playSound } from "@/lib/sound";
-
 import { NetWorthCompositionChart } from "./charts/NetWorthCompositionChart";
-
-const ASSET_THEMES: Record<
-  AssetCategory,
-  { icon: string; label: string; headerBg: string }
-> = {
-  CASH_CHECKING: { icon: "💳", label: "CASH / CHECKING", headerBg: "#00F0FF" },
-  HYSA: { icon: "📈", label: "HIGH YIELD SAVINGS", headerBg: "#00FF9D" },
-  INVESTMENT: { icon: "📊", label: "BROKERAGE / STOCKS", headerBg: "#FFE600" },
-  RETIREMENT: { icon: "🏛️", label: "401(K) / RETIREMENT", headerBg: "#C084FC" },
-  REAL_ESTATE: { icon: "🏡", label: "REAL ESTATE", headerBg: "#34D399" },
-  CRYPTO: { icon: "🪙", label: "CRYPTO ASSETS", headerBg: "#FF2E93" },
-  OTHER: { icon: "📦", label: "OTHER HOLDING", headerBg: "#E4E4E7" },
-};
+import { getAssetCategoryIcon, getCategoryToneVar } from "./ledgerIcons";
+import {
+  AlertCircle,
+  CreditCard,
+  Landmark,
+  Layers,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 
 interface AssetsNetWorthProps {
   assets: FinancialAssetRow[];
   netWorth: NetWorthSummary;
+  currency?: string;
   onAddAsset: () => void;
   onEditAsset: (asset: FinancialAssetRow) => void;
   onUpdateAsset: (asset: FinancialAssetRow) => void;
   onDeleteAsset: (id: string) => void;
-  currency?: string;
 }
+
+const ASSET_CATEGORY_LABELS: Record<string, string> = {
+  CASH_CHECKING: "Cash & Checking",
+  SAVINGS_HYSA: "High-Yield Savings",
+  INVESTMENT: "Brokerage & Equities",
+  RETIREMENT: "Retirement Accounts",
+  REAL_ESTATE: "Real Estate",
+  CRYPTO: "Crypto & Digital",
+  OTHER: "Other Assets",
+};
 
 export const AssetsNetWorth: React.FC<AssetsNetWorthProps> = ({
   assets,
   netWorth,
+  currency = "USD",
   onAddAsset,
   onEditAsset,
   onUpdateAsset,
   onDeleteAsset,
-  currency = "USD",
 }) => {
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to remove this asset?")) return;
-    playSound.bury();
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [editingBalanceId, setEditingBalanceId] = useState<string | null>(null);
+  const [balanceDraft, setBalanceDraft] = useState<string>("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const filteredAssets = useMemo(() => {
+    if (selectedCategory === "ALL") return assets;
+    return assets.filter((a) => a.category === selectedCategory);
+  }, [assets, selectedCategory]);
+
+  const allocationSegments = useMemo(() => {
+    const items = [
+      { key: "LIQUID_CASH", label: "Liquid Cash", value: netWorth.totalLiquidCash, tone: "var(--mint)" },
+      { key: "INVESTMENT", label: "Investments", value: netWorth.totalInvestments, tone: "var(--cyan)" },
+      { key: "RETIREMENT", label: "Retirement", value: netWorth.totalRetirement, tone: "var(--violet)" },
+      { key: "REAL_ESTATE", label: "Real Estate", value: netWorth.totalRealEstate, tone: "var(--orange)" },
+      { key: "CRYPTO", label: "Crypto", value: netWorth.totalCrypto, tone: "var(--yel)" },
+      { key: "OTHER", label: "Other Assets", value: netWorth.totalOtherAssets, tone: "var(--pink)" },
+    ];
+    return items
+      .filter((s) => s.value > 0)
+      .map((s) => ({
+        ...s,
+        pct: netWorth.totalAssets > 0 ? (s.value / netWorth.totalAssets) * 100 : 0,
+      }));
+  }, [netWorth]);
+
+  const handleSaveQuickBalance = async (asset: FinancialAssetRow) => {
+    const nextVal = parseFloat(balanceDraft);
+    if (!Number.isFinite(nextVal) || nextVal < 0) {
+      setActionError("Enter a valid non-negative asset valuation.");
+      return;
+    }
+    setActionError(null);
+    playSound.click();
     try {
-      const res = await fetch(`/api/financial/assets/${id}`, { method: "DELETE" });
-      if (res.ok) onDeleteAsset(id);
-    } catch {
-      // ignore
+      setBusyId(asset.id);
+      const res = await fetch(`/api/financial/assets/${asset.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: nextVal }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to update balance");
+      }
+      playSound.fileIt();
+      onUpdateAsset(data.asset || data);
+      setEditingBalanceId(null);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to update balance");
+    } finally {
+      setBusyId(null);
     }
   };
 
-  const sym = getCurrencySymbol(currency);
+  const handleDelete = async (asset: FinancialAssetRow) => {
+    setActionError(null);
+    playSound.click();
+    try {
+      setBusyId(asset.id);
+      const res = await fetch(`/api/financial/assets/${asset.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to delete asset");
+      }
+      playSound.bury();
+      onDeleteAsset(asset.id);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to delete asset");
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-      {/* ── VISUAL ASSET COMPOSITION & DIVERSIFICATION CHART ── */}
-      <NetWorthCompositionChart
-        netWorth={netWorth}
-        assets={assets}
-        currency={currency}
-      />
-
-      {/* ── TOTAL NET WORTH SUMMARY HERO BANNER ── */}
-      <div
-        style={{
-          background: "var(--card, #FFFFFF)",
-          border: "2.5px solid var(--ink, #0A0A0A)",
-          borderLeft: "6px solid #FF6B00",
-          boxShadow: "4.5px 4.5px 0 var(--ink, #0A0A0A)",
-          padding: "24px 26px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "18px",
-          borderRadius: "3px",
-        }}
-      >
-        <div>
-          <div
-            style={{
-              fontFamily: "var(--mono, monospace)",
-              fontSize: "10.5px",
-              fontWeight: 900,
-              letterSpacing: "0.08em",
-              color: "#666666",
-              textTransform: "uppercase",
-              marginBottom: "4px",
+    <div className="sub-tracker-container">
+      {/* Toolbar */}
+      <div className="sub-toolbar">
+        <div className="lg-filter-pills" role="group" aria-label="Filter assets by category">
+          <button
+            type="button"
+            className={`lg-filter-pill ${selectedCategory === "ALL" ? "active" : ""}`}
+            onClick={() => {
+              playSound.click();
+              setSelectedCategory("ALL");
             }}
           >
-            TOTAL NET WORTH (ASSETS − LIABILITIES)
-          </div>
-          <div
-            style={{
-              fontFamily: "var(--display, sans-serif)",
-              fontSize: "38px",
-              fontWeight: 900,
-              color: netWorth.netWorth >= 0 ? "var(--ink, #0A0A0A)" : "#DC2626",
-            }}
-          >
-            {formatCurrency(netWorth.netWorth, 2, currency)}
-          </div>
-          <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "11px", fontWeight: 700, color: "#666666", marginTop: "4px" }}>
-            Total Assets: <b>{formatCurrency(netWorth.totalAssets, 0, currency)}</b> | Total Debt Liabilities: <b>{formatCurrency(netWorth.totalLiabilities, 0, currency)}</b>
-          </div>
-        </div>
-
-        <button type="button" className="btn-ledger btn-ledger-primary" onClick={onAddAsset}>
-          + ADD ASSET / HOLDING
-        </button>
-      </div>
-
-      {/* ── ASSET ALLOCATION BAR ── */}
-      {netWorth.totalAssets > 0 && (
-        <div
-          style={{
-            background: "var(--card, #FFFFFF)",
-            border: "2px solid var(--ink, #0A0A0A)",
-            boxShadow: "3.5px 3.5px 0 var(--ink, #0A0A0A)",
-            padding: "18px 20px",
-            borderRadius: "3px",
-          }}
-        >
-          <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "10.5px", fontWeight: 900, marginBottom: "10px", textTransform: "uppercase" }}>
-            ASSET ALLOCATION BREAKDOWN
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              height: "20px",
-              border: "2px solid var(--ink, #0A0A0A)",
-              borderRadius: "2px",
-              overflow: "hidden",
-              marginBottom: "12px",
-            }}
-          >
-            {netWorth.totalLiquidCash > 0 && (
-              <div
-                style={{
-                  width: `${(netWorth.totalLiquidCash / netWorth.totalAssets) * 100}%`,
-                  background: "#00F0FF",
-                }}
-                title={`Liquid Cash: ${formatCurrency(netWorth.totalLiquidCash, 0, currency)}`}
-              />
-            )}
-            {netWorth.totalInvestments > 0 && (
-              <div
-                style={{
-                  width: `${(netWorth.totalInvestments / netWorth.totalAssets) * 100}%`,
-                  background: "#FFE600",
-                }}
-                title={`Investments: ${formatCurrency(netWorth.totalInvestments, 0, currency)}`}
-              />
-            )}
-            {netWorth.totalRetirement > 0 && (
-              <div
-                style={{
-                  width: `${(netWorth.totalRetirement / netWorth.totalAssets) * 100}%`,
-                  background: "#C084FC",
-                }}
-                title={`Retirement: ${formatCurrency(netWorth.totalRetirement, 0, currency)}`}
-              />
-            )}
-            {netWorth.totalRealEstate > 0 && (
-              <div
-                style={{
-                  width: `${(netWorth.totalRealEstate / netWorth.totalAssets) * 100}%`,
-                  background: "#34D399",
-                }}
-                title={`Real Estate: ${formatCurrency(netWorth.totalRealEstate, 0, currency)}`}
-              />
-            )}
-            {netWorth.totalCrypto > 0 && (
-              <div
-                style={{
-                  width: `${(netWorth.totalCrypto / netWorth.totalAssets) * 100}%`,
-                  background: "#FF2E93",
-                }}
-                title={`Crypto: ${formatCurrency(netWorth.totalCrypto, 0, currency)}`}
-              />
-            )}
-          </div>
-
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "14px",
-              fontFamily: "var(--mono, monospace)",
-              fontSize: "11px",
-            }}
-          >
-            <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-              <span style={{ width: "10px", height: "10px", background: "#00F0FF", border: "1px solid #000" }} />
-              Liquid Cash: {pct(netWorth.totalLiquidCash, netWorth.totalAssets)}%
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-              <span style={{ width: "10px", height: "10px", background: "#FFE600", border: "1px solid #000" }} />
-              Investments: {pct(netWorth.totalInvestments, netWorth.totalAssets)}%
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-              <span style={{ width: "10px", height: "10px", background: "#C084FC", border: "1px solid #000" }} />
-              Retirement: {pct(netWorth.totalRetirement, netWorth.totalAssets)}%
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-              <span style={{ width: "10px", height: "10px", background: "#34D399", border: "1px solid #000" }} />
-              Real Estate: {pct(netWorth.totalRealEstate, netWorth.totalAssets)}%
-            </span>
-            <span style={{ display: "flex", alignItems: "center", gap: "5px" }}>
-              <span style={{ width: "10px", height: "10px", background: "#FF2E93", border: "1px solid #000" }} />
-              Crypto: {pct(netWorth.totalCrypto, netWorth.totalAssets)}%
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* ── ASSETS LIST ── */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginTop: "10px" }}>
-        <h3 style={{ fontFamily: "var(--display, sans-serif)", fontSize: "20px", fontWeight: 900, margin: 0 }}>
-          PORTFOLIO HOLDINGS &amp; ASSETS ({assets.length})
-        </h3>
-        <button type="button" className="btn-ledger btn-ledger-primary" onClick={onAddAsset}>
-          + ADD ASSET
-        </button>
-      </div>
-
-      {assets.length === 0 ? (
-        <div
-          style={{
-            background: "var(--card, #FFFFFF)",
-            border: "2px dashed var(--ink, #0A0A0A)",
-            boxShadow: "3px 3px 0 var(--ink, #0A0A0A)",
-            padding: "40px 24px",
-            textAlign: "center",
-            borderRadius: "3px",
-          }}
-        >
-          <div style={{ fontFamily: "var(--display, sans-serif)", fontSize: "18px", fontWeight: 900, marginBottom: "6px" }}>
-            ZERO ASSETS RECORDED
-          </div>
-          <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "12px", color: "#666666", marginBottom: "16px" }}>
-            Track checking accounts, HYSA balances, brokerage investments, real estate equity, and crypto portfolios.
-          </div>
-          <button type="button" className="btn-ledger btn-ledger-primary" onClick={onAddAsset}>
-            + ADD YOUR FIRST ASSET
+            All ({assets.length})
           </button>
-        </div>
-      ) : (
-        <div className="sub-grid">
-          {assets.map((asset, index) => {
-            const cat = (asset.category as AssetCategory) || "OTHER";
-            const theme = ASSET_THEMES[cat] || ASSET_THEMES.OTHER;
-            const assetCurrency = getAssetCurrency(asset, currency);
-            const isForeign = assetCurrency !== "USD";
-            const usdEquivalent = isForeign ? convertToUsd(asset.value, assetCurrency) : null;
-            const notesText = cleanNotesText(asset.notes);
-
+          {ASSET_CATEGORIES.map((cat) => {
+            const count = assets.filter((a) => a.category === cat).length;
+            if (count === 0) return null;
             return (
-              <div
-                key={asset.id}
-                className="sub-card-editorial"
-                style={
-                  {
-                    "--cat-header-bg": theme.headerBg,
-                    "--sub-index": index,
-                  } as React.CSSProperties
-                }
+              <button
+                key={cat}
+                type="button"
+                className={`lg-filter-pill ${selectedCategory === cat ? "active" : ""}`}
+                onClick={() => {
+                  playSound.click();
+                  setSelectedCategory(cat);
+                }}
               >
-                {/* Header */}
-                <div className="sub-card-header">
-                  <span className="sub-card-category">
-                    <span className="sub-card-category-icon">{theme.icon}</span>
-                    <span>{theme.label}</span>
-                  </span>
-
-                  {asset.expectedYield ? (
-                    <span
-                      className="sub-card-status"
-                      style={{
-                        background: "#DCFCE7",
-                        color: "#166534",
-                        borderColor: "#000000",
-                      }}
-                    >
-                      {asset.expectedYield}% APY
-                    </span>
-                  ) : (
-                    <span
-                      className="sub-card-status"
-                      style={{
-                        background: "#FFFFFF",
-                        color: "#000000",
-                        borderColor: "#000000",
-                      }}
-                    >
-                      HOLDING
-                    </span>
-                  )}
-                </div>
-
-                {/* Body */}
-                <div className="sub-card-body">
-                  <div className="sub-card-title-row">
-                    <h3 className="sub-card-title">{asset.name}</h3>
-                    <div className="sub-card-price-box" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-                      <span className="sub-card-price">
-                        {formatCurrency(asset.value, 2, assetCurrency)}
-                      </span>
-                      {usdEquivalent !== null && (
-                        <span style={{ fontFamily: "var(--mono, monospace)", fontSize: "10.5px", color: "#666666", fontWeight: 700 }}>
-                          (~{formatCurrency(usdEquivalent, 2, "USD")})
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {asset.institution && (
-                    <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "11px", color: "#444444" }}>
-                      Institution: <b>{asset.institution}</b>
-                    </div>
-                  )}
-
-                  {notesText && (
-                    <div className="sub-card-notes">
-                      “{notesText}”
-                    </div>
-                  )}
-                </div>
-
-                {/* Actions Footer */}
-                <div className="sub-card-footer">
-                  <button
-                    type="button"
-                    className="btn-card-action"
-                    onClick={() => {
-                      playSound.click();
-                      onEditAsset(asset);
-                    }}
-                  >
-                    ✎ EDIT
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-card-action btn-card-delete"
-                    onClick={() => handleDelete(asset.id)}
-                  >
-                    ✕ REMOVE
-                  </button>
-                </div>
-              </div>
+                {ASSET_CATEGORY_LABELS[cat] || cat} ({count})
+              </button>
             );
           })}
         </div>
+
+        <button
+          type="button"
+          className="btn-ledger btn-ledger-primary"
+          onClick={() => {
+            playSound.click();
+            onAddAsset();
+          }}
+        >
+          <Plus size={14} strokeWidth={2} aria-hidden="true" />
+          Add Asset
+        </button>
+      </div>
+
+      {actionError && (
+        <div className="lg-inline-banner lg-inline-banner-error" role="alert">
+          <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
+          <span>{actionError}</span>
+          <button
+            type="button"
+            className="lg-inline-banner-dismiss"
+            onClick={() => setActionError(null)}
+          >
+            Dismiss
+          </button>
+        </div>
       )}
+
+      {/* KPI Strip */}
+      <div className="lg-stats-grid lg-stats-grid-4">
+        <div className="lg-stat-card">
+          <div className="lg-stat-head">
+            <span className="lg-stat-label">Net Worth</span>
+            <span className="lg-stat-icon" style={{ color: "var(--mint)" }}>
+              <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
+            </span>
+          </div>
+          <div
+            className="lg-stat-value tabular-nums"
+            style={{ color: netWorth.netWorth >= 0 ? "var(--ink)" : "var(--pink)" }}
+          >
+            {formatCurrency(netWorth.netWorth, 2, currency)}
+          </div>
+          <div className="lg-stat-sub tabular-nums">
+            {netWorth.debtToAssetRatioPct.toFixed(1)}% debt-to-asset ratio
+          </div>
+        </div>
+
+        <div className="lg-stat-card">
+          <div className="lg-stat-head">
+            <span className="lg-stat-label">Gross Assets</span>
+            <span className="lg-stat-icon" style={{ color: "var(--cyan)" }}>
+              <Landmark size={15} strokeWidth={2} aria-hidden="true" />
+            </span>
+          </div>
+          <div className="lg-stat-value tabular-nums">
+            {formatCurrency(netWorth.totalAssets, 2, currency)}
+          </div>
+          <div className="lg-stat-sub">{assets.length} tracked asset accounts</div>
+        </div>
+
+        <div className="lg-stat-card">
+          <div className="lg-stat-head">
+            <span className="lg-stat-label">Liquid Cash</span>
+            <span className="lg-stat-icon" style={{ color: "var(--mint)" }}>
+              <Wallet size={15} strokeWidth={2} aria-hidden="true" />
+            </span>
+          </div>
+          <div className="lg-stat-value tabular-nums">
+            {formatCurrency(netWorth.totalLiquidCash, 2, currency)}
+          </div>
+          <div className="lg-stat-sub tabular-nums">
+            {netWorth.totalAssets > 0
+              ? `${Math.round((netWorth.totalLiquidCash / netWorth.totalAssets) * 100)}% of assets`
+              : "Checking & HYSA"}
+          </div>
+        </div>
+
+        <div className="lg-stat-card">
+          <div className="lg-stat-head">
+            <span className="lg-stat-label">Total Liabilities</span>
+            <span className="lg-stat-icon" style={{ color: "var(--pink)" }}>
+              <CreditCard size={15} strokeWidth={2} aria-hidden="true" />
+            </span>
+          </div>
+          <div className="lg-stat-value tabular-nums" style={{ color: "var(--pink)" }}>
+            {formatCurrency(netWorth.totalLiabilities, 2, currency)}
+          </div>
+          <div className="lg-stat-sub">Active debt principals</div>
+        </div>
+      </div>
+
+      {/* Allocation Bar & Composition Chart */}
+      {allocationSegments.length > 0 && (
+        <section className="lg-panel">
+          <div className="lg-panel-header">
+            <div className="lg-panel-title-wrap">
+              <Layers size={15} strokeWidth={2} aria-hidden="true" />
+              <h3 className="lg-panel-title">Asset Allocation</h3>
+            </div>
+            <span className="lg-panel-badge tabular-nums">
+              {formatCurrency(netWorth.totalAssets, 2, currency)} total
+            </span>
+          </div>
+
+          <div className="nw-alloc-bar" aria-label="Asset allocation breakdown">
+            {allocationSegments.map((seg) => (
+              <div
+                key={seg.key}
+                className="nw-alloc-segment"
+                style={{ width: `${Math.max(2, seg.pct)}%`, backgroundColor: seg.tone }}
+                title={`${seg.label}: ${formatCurrency(seg.value, 2, currency)} (${seg.pct.toFixed(1)}%)`}
+              />
+            ))}
+          </div>
+
+          <div className="nw-alloc-legend tabular-nums">
+            {allocationSegments.map((seg) => (
+              <div key={seg.key} className="nw-alloc-legend-item">
+                <span className="nw-alloc-swatch" style={{ backgroundColor: seg.tone }} />
+                <span>{seg.label}</span>
+                <strong>{formatCurrency(seg.value, 2, currency)}</strong>
+                <span className="lg-table-muted">({seg.pct.toFixed(1)}%)</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <NetWorthCompositionChart netWorth={netWorth} assets={assets} currency={currency} />
+
+      {/* Asset Accounts Grid */}
+      <section className="lg-panel">
+        <div className="lg-panel-header">
+          <div className="lg-panel-title-wrap">
+            <Landmark size={15} strokeWidth={2} aria-hidden="true" />
+            <h3 className="lg-panel-title">Holdings & Accounts</h3>
+          </div>
+          <span className="lg-panel-badge tabular-nums">
+            {filteredAssets.length} shown
+          </span>
+        </div>
+
+        {filteredAssets.length === 0 ? (
+          <div className="lg-empty-state">
+            <Landmark size={24} strokeWidth={1.75} aria-hidden="true" />
+            <p className="lg-empty-title">No assets in this category</p>
+            <p className="lg-empty-copy">
+              Add bank checking/savings balances, investment accounts, retirement funds, real estate, crypto, or collectibles.
+            </p>
+            <button type="button" className="btn-ledger btn-ledger-primary" onClick={onAddAsset}>
+              <Plus size={14} strokeWidth={2} aria-hidden="true" />
+              Add First Asset
+            </button>
+          </div>
+        ) : (
+          <div className="sub-cards-grid">
+            {filteredAssets.map((asset) => {
+              const Icon = getAssetCategoryIcon(asset.category);
+              const toneVar = getCategoryToneVar(asset.category);
+              const assetCurrency = getAssetCurrency(asset, currency);
+              const notesText = cleanNotesText(asset.notes);
+              const isEditingVal = editingBalanceId === asset.id;
+
+              return (
+                <article key={asset.id} className="sub-card">
+                  <div className="sub-card-top">
+                    <div className="sub-card-identity">
+                      <span
+                        className="lg-icon-badge lg-icon-badge-lg"
+                        style={{
+                          borderColor: `color-mix(in srgb, ${toneVar} 45%, var(--border-ink))`,
+                          backgroundColor: `color-mix(in srgb, ${toneVar} 14%, var(--card))`,
+                          color: "var(--ink)",
+                        }}
+                      >
+                        <Icon size={16} strokeWidth={2} aria-hidden="true" />
+                      </span>
+                      <div className="sub-card-title-group">
+                        <div className="sub-card-name">{asset.name}</div>
+                        <div className="sub-card-meta">
+                          <span>{ASSET_CATEGORY_LABELS[asset.category] || asset.category}</span>
+                          {asset.institution && <span>· {asset.institution}</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="sub-card-amount-wrap tabular-nums">
+                      <div className="sub-card-amount">
+                        {formatCurrency(asset.value, 2, assetCurrency)}
+                      </div>
+                      <div className="sub-card-cadence">{assetCurrency}</div>
+                    </div>
+                  </div>
+
+                  <div className="sub-card-badges">
+                    {asset.expectedYield != null && (
+                      <span className="lg-pill lg-pill-mint tabular-nums">
+                        {asset.expectedYield.toFixed(2)}% APY / yield
+                      </span>
+                    )}
+                    {assetCurrency !== currency && (
+                      <span className="lg-pill lg-pill-cyan">FX → {currency}</span>
+                    )}
+                  </div>
+
+                  {notesText && <p className="sub-card-notes">{notesText}</p>}
+
+                  {isEditingVal ? (
+                    <div className="debt-pay-inputs">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        className="lg-input lg-input-sm tabular-nums"
+                        aria-label={`Updated balance for ${asset.name}`}
+                        value={balanceDraft}
+                        onChange={(e) => setBalanceDraft(e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="btn-ledger btn-ledger-primary btn-ledger-xs"
+                        disabled={busyId === asset.id}
+                        onClick={() => handleSaveQuickBalance(asset)}
+                      >
+                        {busyId === asset.id ? "Saving…" : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ledger btn-ledger-secondary btn-ledger-xs"
+                        onClick={() => setEditingBalanceId(null)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="sub-card-actions">
+                      <button
+                        type="button"
+                        className="btn-ledger btn-ledger-secondary btn-ledger-sm"
+                        onClick={() => {
+                          setEditingBalanceId(asset.id);
+                          setBalanceDraft(String(asset.value));
+                        }}
+                      >
+                        Update Value
+                      </button>
+
+                      <div className="sub-card-icon-actions">
+                        <button
+                          type="button"
+                          className="btn-ledger-icon"
+                          title="Edit asset"
+                          aria-label={`Edit ${asset.name}`}
+                          onClick={() => {
+                            playSound.click();
+                            onEditAsset(asset);
+                          }}
+                        >
+                          <Pencil size={14} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ledger-icon btn-ledger-icon-danger"
+                          disabled={busyId === asset.id}
+                          title="Delete asset"
+                          aria-label={`Delete ${asset.name}`}
+                          onClick={() => handleDelete(asset)}
+                        >
+                          <Trash2 size={14} strokeWidth={2} aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 };
-
-function pct(part: number, total: number): number {
-  if (total <= 0) return 0;
-  return Math.round((part / total) * 100);
-}

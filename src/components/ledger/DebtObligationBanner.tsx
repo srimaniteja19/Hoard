@@ -1,440 +1,197 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useMemo } from "react";
 import { FinancialDebtRow } from "@/lib/ledger/types";
 import { calculateDebtObligationsSummary } from "@/lib/ledger/debtPayoff";
-import { formatCurrency, getCurrencySymbol } from "@/lib/ledger/formatters";
-import { playSound } from "@/lib/sound";
+import { getDebtCycleRecord } from "@/lib/ledger/debtCycleTracker";
+import { getDaysInMonth } from "@/lib/ledger/dailyExpenses";
+import { formatCurrency } from "@/lib/ledger/formatters";
 import {
-  Flame,
-  ShieldCheck,
-  Zap,
-  ChevronDown,
-  ChevronUp,
+  Activity,
   AlertTriangle,
   Calendar,
-  Sparkles,
-  CreditCard,
-  Building2,
+  Flame,
+  ShieldCheck,
   TrendingDown,
-  ArrowRight,
 } from "lucide-react";
 
 interface DebtObligationBannerProps {
   debts: FinancialDebtRow[];
   currency?: string;
-  onScrollToSimulator?: () => void;
+  cycleVersion?: number;
 }
 
 export const DebtObligationBanner: React.FC<DebtObligationBannerProps> = ({
   debts,
   currency = "USD",
-  onScrollToSimulator,
+  cycleVersion = 0,
 }) => {
-  const [isAuditOpen, setIsAuditOpen] = useState(false);
-
-  // Compute multi-debt obligation metrics
   const summary = useMemo(() => calculateDebtObligationsSummary(debts), [debts]);
-  const sym = getCurrencySymbol(currency);
 
-  // Calculate next due obligation based on current day of the month
-  const nextDueInfo = useMemo(() => {
-    const activeWithDue = summary.accounts.filter(
-      (a) => a.dueDay && a.dueDay >= 1 && a.dueDay <= 31
-    );
+  const cycleMetrics = useMemo(() => {
+    void cycleVersion;
+    const activeDebts = debts.filter((d) => !d.isPaidOff && d.balance > 0);
+    let cycleTotalPaid = 0;
+    let cycleInterestPaid = 0;
+    let cyclePrincipalPaid = 0;
+
+    for (const d of activeDebts) {
+      const monthlyInterest = (d.balance * ((d.interestRate || 0) / 100)) / 12;
+      const rec = getDebtCycleRecord(d.id, monthlyInterest, d.dueDay || 1);
+      cycleTotalPaid += rec.totalPaidThisCycle;
+      cycleInterestPaid += rec.interestPaidThisCycle;
+      cyclePrincipalPaid += rec.principalPaidThisCycle;
+    }
+
+    const totalMin = summary.totalMinMonthly;
+    const pct = totalMin > 0 ? Math.min(100, Math.round((cycleTotalPaid / totalMin) * 100)) : 0;
+
+    return {
+      cycleTotalPaid,
+      cycleInterestPaid,
+      cyclePrincipalPaid,
+      completionPct: pct,
+    };
+  }, [debts, summary.totalMinMonthly, cycleVersion]);
+
+  const nextDueAccount = useMemo(() => {
+    const activeWithDue = debts.filter((d) => !d.isPaidOff && d.balance > 0 && d.dueDay);
     if (activeWithDue.length === 0) return null;
 
-    const todayDay = new Date().getDate();
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const todayDay = now.getDate();
+    const daysInCurrentMonth = getDaysInMonth(year, month);
 
-    // Sort by days remaining until due day
-    const sorted = [...activeWithDue].map((a) => {
-      const due = a.dueDay!;
-      const daysUntil = due >= todayDay ? due - todayDay : 30 - todayDay + due;
-      return { ...a, daysUntil };
-    }).sort((a, b) => a.daysUntil - b.daysUntil);
+    const ranked = activeWithDue
+      .map((d) => {
+        const due = Math.min(d.dueDay || 1, daysInCurrentMonth);
+        const daysAway =
+          due >= todayDay ? due - todayDay : daysInCurrentMonth - todayDay + due;
+        return { debt: d, due, daysAway };
+      })
+      .sort((a, b) => a.daysAway - b.daysAway);
 
-    return sorted[0];
-  }, [summary.accounts]);
+    return ranked[0];
+  }, [debts]);
 
-  // Handle toggle with sound
-  const handleToggleAudit = () => {
-    playSound.pop();
-    setIsAuditOpen((prev) => !prev);
-  };
-
-  // If user has zero active debts, show triumphant debt-free state
   if (summary.activeCount === 0) {
     return (
-      <div className="debt-ob-banner debt-ob-banner--free">
-        <div className="debt-ob-free-content">
-          <div className="debt-ob-free-badge">
-            <Sparkles size={16} className="debt-ob-sparkle" />
-            <span>FINANCIAL FREEDOM // ZERO LIABILITIES</span>
+      <div className="debt-banner-card debt-banner-clear">
+        <div className="debt-banner-clear-inner">
+          <span className="lg-icon-badge" style={{ color: "var(--mint)" }}>
+            <ShieldCheck size={16} strokeWidth={2} aria-hidden="true" />
+          </span>
+          <div>
+            <div className="debt-banner-title">Zero Active Debt Obligations</div>
+            <div className="debt-banner-sub">
+              Every rupee and dollar of surplus stays available for compounding and liquidity.
+            </div>
           </div>
-          <h3 className="debt-ob-free-title">
-            100% DEBT-FREE — $0.00 MONTHLY INTEREST DRAIN
-          </h3>
-          <p className="debt-ob-free-desc">
-            You have no active debt obligations. 100% of your incoming capital is preserved for savings, investments, and wealth compounding.
-          </p>
         </div>
       </div>
     );
   }
 
-  const isHighApr = summary.weightedApr >= 18;
-
   return (
-    <div className={`debt-ob-banner ${summary.isNegativeAmortization ? "debt-ob-banner--danger" : ""}`}>
-      {/* ── 1. LIVE TELEMETRY STATUS STRIP ── */}
-      <div className="debt-ob-header-strip">
-        <div className="debt-ob-strip-left">
-          <div className="debt-ob-pulse-wrap">
-            <span className={`debt-ob-pulse ${isHighApr ? "danger" : "warning"}`} />
-            <span className="debt-ob-strip-title">
-              FISCAL_OS // DEBT_CARRYING_COST_RADAR
-            </span>
-          </div>
-          <span className="debt-ob-strip-sub">LIVE OBLIGATION MONITOR</span>
-        </div>
-
-        <div className="debt-ob-strip-right">
-          <div className="debt-ob-chip">
-            <CreditCard size={12} />
-            <span>{summary.activeCount} {summary.activeCount === 1 ? "ACCOUNT" : "ACCOUNTS"}</span>
-          </div>
-
-          <div className={`debt-ob-chip ${isHighApr ? "danger" : "accent"}`}>
-            <Zap size={12} />
-            <span>{summary.weightedApr}% BLENDED APR</span>
-          </div>
-
-          {nextDueInfo && (
-            <div className="debt-ob-chip highlight">
-              <Calendar size={12} />
-              <span>
-                NEXT: DAY {nextDueInfo.dueDay} ({nextDueInfo.name.slice(0, 14)})
-                {nextDueInfo.daysUntil === 0
-                  ? " · DUE TODAY"
-                  : nextDueInfo.daysUntil === 1
-                  ? " · TOMORROW"
-                  : ` · IN ${nextDueInfo.daysUntil}D`}
-              </span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={handleToggleAudit}
-            className={`debt-ob-toggle-btn ${isAuditOpen ? "active" : ""}`}
-            title="Toggle individual debt interest breakdown"
-          >
-            {isAuditOpen ? (
-              <>
-                <span>HIDE AUDIT</span>
-                <ChevronUp size={13} />
-              </>
-            ) : (
-              <>
-                <span>AUDIT BY ACCOUNT</span>
-                <ChevronDown size={13} />
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* ── 2. NEGATIVE AMORTIZATION CRITICAL WARNING (IF APPLICABLE) ── */}
+    <section className="debt-banner-card" aria-label="Monthly debt obligations">
       {summary.isNegativeAmortization && (
-        <div className="debt-ob-danger-alert">
-          <AlertTriangle size={16} className="debt-ob-alert-icon" />
-          <div className="debt-ob-alert-text">
-            <b>CRITICAL WARNING: NEGATIVE AMORTIZATION DETECTED.</b> Your monthly interest accrual ({formatCurrency(summary.totalMonthlyInterest, 2, currency)}/mo) exceeds your total scheduled minimum payments ({formatCurrency(summary.totalMinMonthly, 2, currency)}/mo). If you only pay minimums, your total debt balance will <b>increase by {formatCurrency(summary.totalMonthlyInterest - summary.totalMinMonthly, 2, currency)} every single month</b>.
-          </div>
+        <div className="lg-inline-banner lg-inline-banner-error" role="alert">
+          <AlertTriangle size={15} strokeWidth={2} aria-hidden="true" />
+          <span>
+            Minimum payments ({formatCurrency(summary.totalMinMonthly, 2, currency)}/mo) are below
+            accruing monthly interest ({formatCurrency(summary.totalMonthlyInterest, 2, currency)}
+            /mo). Balances will grow unless extra principal is paid.
+          </span>
         </div>
       )}
 
-      {/* ── 3. CORE METRICS COMMAND CELLS ── */}
-      <div className="debt-ob-cells-grid">
-        {/* CELL 1: MONTHLY INTEREST ACCRUAL */}
-        <div className="debt-ob-cell debt-ob-cell--burn">
-          <div className="debt-ob-cell-top">
-            <div className="debt-ob-cell-label-wrap">
-              <Flame size={14} className="debt-ob-cell-icon burn" />
-              <span className="debt-ob-cell-label">MONTHLY INTEREST ACCRUAL</span>
-            </div>
-            <span className={`debt-ob-tag ${isHighApr ? "danger" : "burn"}`}>
-              {isHighApr ? "CRITICAL LEAK" : "CARRYING COST"}
-            </span>
+      <div className="debt-banner-grid">
+        <div className="debt-banner-cell">
+          <div className="debt-banner-label">
+            <Calendar size={13} strokeWidth={2} aria-hidden="true" />
+            <span>Monthly Minimums</span>
           </div>
-
-          <div className="debt-ob-cell-value-wrap">
-            <span className="debt-ob-currency">{sym}</span>
-            <span className="debt-ob-amount">
-              {summary.totalMonthlyInterest.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </span>
-            <span className="debt-ob-cadence">/mo</span>
+          <div className="debt-banner-value tabular-nums">
+            {formatCurrency(summary.totalMinMonthly, 2, currency)}
           </div>
-
-          <div className="debt-ob-cell-telemetry">
-            <div className="debt-ob-telem-item">
-              <span className="debt-ob-telem-dot red" />
-              <span><b>{formatCurrency(summary.dailyInterestBurn, 2, currency)}</b> /day burn rate</span>
-            </div>
-            <div className="debt-ob-telem-item">
-              <span className="debt-ob-telem-dot gray" />
-              <span><b>{formatCurrency(summary.annualInterestDrain, 0, currency)}</b> /yr unrecoverable</span>
-            </div>
+          <div className="debt-banner-sub tabular-nums">
+            {summary.principalRatio}% principal · {summary.interestRatio}% interest split
           </div>
         </div>
 
-        {/* CELL 2: TOTAL MINIMUM COMMITMENT */}
-        <div className="debt-ob-cell debt-ob-cell--min">
-          <div className="debt-ob-cell-top">
-            <div className="debt-ob-cell-label-wrap">
-              <ShieldCheck size={14} className="debt-ob-cell-icon min" />
-              <span className="debt-ob-cell-label">TOTAL MONTHLY MINIMUMS</span>
-            </div>
-            <span className="debt-ob-tag min">MANDATORY BASELINE</span>
+        <div className="debt-banner-cell">
+          <div className="debt-banner-label">
+            <Flame size={13} strokeWidth={2} aria-hidden="true" />
+            <span>Monthly Interest Burn</span>
           </div>
-
-          <div className="debt-ob-cell-value-wrap">
-            <span className="debt-ob-currency">{sym}</span>
-            <span className="debt-ob-amount">
-              {summary.totalMinMonthly.toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2,
-              })}
-            </span>
-            <span className="debt-ob-cadence">/mo</span>
+          <div className="debt-banner-value tabular-nums" style={{ color: "var(--pink)" }}>
+            {formatCurrency(summary.totalMonthlyInterest, 2, currency)}
           </div>
-
-          <div className="debt-ob-cell-telemetry">
-            <div className="debt-ob-telem-item">
-              <span className="debt-ob-telem-dot amber" />
-              <span><b>{formatCurrency(summary.annualMinCommitment, 0, currency)}</b> /yr baseline outflow</span>
-            </div>
-            <div className="debt-ob-telem-item">
-              <span className="debt-ob-telem-dot gray" />
-              <span>
-                <b>
-                  {summary.totalBalance > 0
-                    ? ((summary.totalMinMonthly / summary.totalBalance) * 100).toFixed(1)
-                    : 0}%
-                </b> of balance/mo
-              </span>
-            </div>
+          <div className="debt-banner-sub tabular-nums">
+            {formatCurrency(summary.dailyInterestBurn, 2, currency)}/day · {summary.weightedApr.toFixed(1)}% weighted APR
           </div>
         </div>
 
-        {/* CELL 3: MINIMUM REPAYMENT SPLIT RATIO */}
-        <div className="debt-ob-cell debt-ob-cell--split">
-          <div className="debt-ob-cell-top">
-            <div className="debt-ob-cell-label-wrap">
-              <TrendingDown size={14} className="debt-ob-cell-icon split" />
-              <span className="debt-ob-cell-label">MINIMUM PAYMENT SPLIT RATIO</span>
-            </div>
-            <span className="debt-ob-tag split">
-              {summary.interestRatio}% INTEREST SINK
-            </span>
+        <div className="debt-banner-cell">
+          <div className="debt-banner-label">
+            <TrendingDown size={13} strokeWidth={2} aria-hidden="true" />
+            <span>Principal Velocity (Min)</span>
           </div>
-
-          {/* Bi-color segmented progress bar */}
-          <div className="debt-ob-split-track-wrap">
-            <div className="debt-ob-split-track">
-              <div
-                className="debt-ob-split-fill debt-ob-split-fill--principal"
-                style={{ width: `${Math.max(4, summary.principalRatio)}%` }}
-                title={`Principal Reduction: ${summary.principalRatio}%`}
-              />
-              <div
-                className="debt-ob-split-fill debt-ob-split-fill--interest"
-                style={{ width: `${Math.max(4, summary.interestRatio)}%` }}
-                title={`Interest Waste: ${summary.interestRatio}%`}
-              />
-            </div>
+          <div className="debt-banner-value tabular-nums" style={{ color: "var(--mint)" }}>
+            {formatCurrency(summary.netPrincipalFromMinimums, 2, currency)}
           </div>
-
-          {/* Split breakdown tags */}
-          <div className="debt-ob-split-legend">
-            <div className="debt-ob-split-legend-item green">
-              <span className="debt-ob-split-dot green" />
-              <span>PRINCIPAL: <b>{formatCurrency(summary.netPrincipalFromMinimums, 2, currency)}</b> ({summary.principalRatio}%)</span>
-            </div>
-            <div className="debt-ob-split-legend-item pink">
-              <span className="debt-ob-split-dot pink" />
-              <span>INTEREST: <b>{formatCurrency(Math.min(summary.totalMonthlyInterest, summary.totalMinMonthly), 2, currency)}</b> ({summary.interestRatio}%)</span>
-            </div>
+          <div className="debt-banner-sub tabular-nums">
+            {formatCurrency(summary.annualInterestDrain, 2, currency)}/yr projected interest cost
           </div>
         </div>
 
-        {/* CELL 4: HIGHEST INTEREST OFFENDER */}
+        <div className="debt-banner-cell">
+          <div className="debt-banner-label">
+            <Activity size={13} strokeWidth={2} aria-hidden="true" />
+            <span>Cycle Progress</span>
+          </div>
+          <div className="debt-banner-value tabular-nums">
+            {formatCurrency(cycleMetrics.cycleTotalPaid, 2, currency)}{" "}
+            <span className="debt-banner-of">
+              / {formatCurrency(summary.totalMinMonthly, 2, currency)}
+            </span>
+          </div>
+          <div className="debt-cycle-progress-track" aria-hidden="true">
+            <div
+              className="debt-cycle-progress-fill"
+              style={{ width: `${cycleMetrics.completionPct}%` }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="debt-banner-footer">
         {summary.topInterestBleeder && (
-          <div className="debt-ob-cell debt-ob-cell--top">
-            <div className="debt-ob-cell-top">
-              <div className="debt-ob-cell-label-wrap">
-                <AlertTriangle size={14} className="debt-ob-cell-icon top-offender" />
-                <span className="debt-ob-cell-label">#1 INTEREST SINKHOLE</span>
-              </div>
-              <span className="debt-ob-tag offender">
-                {summary.topInterestBleeder.shareOfTotalInterest}% OF BLEED
-              </span>
-            </div>
-
-            <div className="debt-ob-top-offender-body">
-              <div className="debt-ob-offender-name-row">
-                <span className="debt-ob-offender-name" title={summary.topInterestBleeder.name}>
-                  {summary.topInterestBleeder.name}
-                </span>
-                <span className="debt-ob-offender-apr">
-                  {summary.topInterestBleeder.interestRate}% APR
-                </span>
-              </div>
-
-              <div className="debt-ob-offender-stat-row">
-                <span className="debt-ob-offender-cost">
-                  {formatCurrency(summary.topInterestBleeder.monthlyInterest, 2, currency)}
-                  <small>/mo interest</small>
-                </span>
-                <span className="debt-ob-offender-balance">
-                  Bal: {formatCurrency(summary.topInterestBleeder.balance, 0, currency)}
-                </span>
-              </div>
-            </div>
-
-            <div className="debt-ob-cell-telemetry">
-              <div className="debt-ob-telem-item">
-                <span className="debt-ob-telem-dot cyan" />
-                <span>
-                  Target first to reclaim <b>{summary.topInterestBleeder.shareOfTotalInterest}%</b> of wasted interest
-                </span>
-              </div>
-            </div>
+          <div className="debt-banner-chip">
+            <span className="debt-banner-chip-label">Top interest bleeder:</span>
+            <strong>{summary.topInterestBleeder.name}</strong>
+            <span className="tabular-nums">
+              ({formatCurrency(summary.topInterestBleeder.monthlyInterest, 2, currency)}/mo ·{" "}
+              {summary.topInterestBleeder.interestRate.toFixed(1)}% APR)
+            </span>
+          </div>
+        )}
+        {nextDueAccount && (
+          <div className="debt-banner-chip">
+            <span className="debt-banner-chip-label">Next due:</span>
+            <strong>{nextDueAccount.debt.name}</strong>
+            <span className="tabular-nums">
+              {nextDueAccount.daysAway === 0
+                ? "Due today"
+                : nextDueAccount.daysAway === 1
+                  ? "Due tomorrow"
+                  : `In ${nextDueAccount.daysAway} days (Day ${nextDueAccount.due})`}
+            </span>
           </div>
         )}
       </div>
-
-      {/* ── 4. EXPANDABLE ACCOUNT-BY-ACCOUNT INTEREST AUDIT DRAWER ── */}
-      {isAuditOpen && (
-        <div className="debt-ob-audit-drawer">
-          <div className="debt-ob-drawer-head">
-            <div className="debt-ob-drawer-title-wrap">
-              <Building2 size={14} />
-              <span>INDIVIDUAL ACCOUNT INTEREST &amp; MINIMUM AUDIT</span>
-            </div>
-            <span className="debt-ob-drawer-meta">
-              {summary.accounts.length} LIABILITIES ITEMIZED · SORTED BY INTEREST DRAIN
-            </span>
-          </div>
-
-          <div className="debt-ob-drawer-grid">
-            {summary.accounts
-              .sort((a, b) => b.monthlyInterest - a.monthlyInterest)
-              .map((acc, idx) => {
-                const isWorst = idx === 0;
-                const shareOfTotal =
-                  summary.totalMonthlyInterest > 0
-                    ? Math.round((acc.monthlyInterest / summary.totalMonthlyInterest) * 100)
-                    : 0;
-
-                return (
-                  <div
-                    key={acc.id}
-                    className={`debt-ob-account-card ${isWorst ? "is-worst" : ""}`}
-                  >
-                    <div className="debt-ob-acc-header">
-                      <div className="debt-ob-acc-title-group">
-                        <span className="debt-ob-acc-rank">#{idx + 1}</span>
-                        <span className="debt-ob-acc-name">{acc.name}</span>
-                      </div>
-                      <span
-                        className={`debt-ob-acc-apr-badge ${
-                          acc.interestRate >= 18 ? "high" : "normal"
-                        }`}
-                      >
-                        {acc.interestRate}% APR
-                      </span>
-                    </div>
-
-                    <div className="debt-ob-acc-metrics">
-                      <div className="debt-ob-acc-metric">
-                        <span className="debt-ob-acc-metric-label">MONTHLY INTEREST</span>
-                        <span className="debt-ob-acc-metric-val red">
-                          {formatCurrency(acc.monthlyInterest, 2, currency)}
-                        </span>
-                      </div>
-
-                      <div className="debt-ob-acc-metric">
-                        <span className="debt-ob-acc-metric-label">MIN PAYMENT</span>
-                        <span className="debt-ob-acc-metric-val amber">
-                          {formatCurrency(acc.minPayment, 2, currency)}
-                        </span>
-                      </div>
-
-                      <div className="debt-ob-acc-metric">
-                        <span className="debt-ob-acc-metric-label">PRINCIPAL NET</span>
-                        <span className="debt-ob-acc-metric-val green">
-                          {formatCurrency(acc.principalPortion, 2, currency)}
-                        </span>
-                      </div>
-
-                      <div className="debt-ob-acc-metric">
-                        <span className="debt-ob-acc-metric-label">BALANCE</span>
-                        <span className="debt-ob-acc-metric-val">
-                          {formatCurrency(acc.balance, 2, currency)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Progress track showing interest ratio of minimum payment */}
-                    <div className="debt-ob-acc-bar-wrap">
-                      <div className="debt-ob-acc-bar">
-                        <div
-                          className="debt-ob-acc-fill"
-                          style={{
-                            width: `${Math.max(4, acc.interestRatio)}%`,
-                            backgroundColor: acc.interestRatio >= 60 ? "#FF2E93" : "#FF9E2C",
-                          }}
-                        />
-                      </div>
-                      <div className="debt-ob-acc-bar-meta">
-                        <span>{acc.interestRatio}% of minimum is pure interest</span>
-                        <span>{shareOfTotal}% of total bleed</span>
-                      </div>
-                    </div>
-
-                    <div className="debt-ob-acc-footer">
-                      <span>LENDER: <b>{acc.lender || "UNSPECIFIED"}</b></span>
-                      <span>DUE: <b>{acc.dueDay ? `DAY ${acc.dueDay}` : "N/A"}</b></span>
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
-
-          <div className="debt-ob-drawer-footer">
-            <div className="debt-ob-drawer-hint">
-              💡 <b>PRO-TIP:</b> Eliminating just the #1 bleeder first ({summary.topInterestBleeder?.name}) will immediately stop <b>{summary.topInterestBleeder?.shareOfTotalInterest}%</b> of your monthly interest drain. Test payoff strategies in the simulator below.
-            </div>
-            {onScrollToSimulator && (
-              <button
-                type="button"
-                onClick={() => {
-                  playSound.click();
-                  onScrollToSimulator();
-                }}
-                className="debt-ob-sim-jump-btn"
-              >
-                <span>OPEN WHAT-IF SIMULATOR</span>
-                <ArrowRight size={13} />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+    </section>
   );
 };

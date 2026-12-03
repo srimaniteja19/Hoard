@@ -255,3 +255,45 @@ export function recordCyclePayment(
 
   return { record: updatedRecord, calculation };
 }
+
+/**
+ * Reverts a deleted payment from the current billing-cycle record so
+ * subsequent payments don't receive stale interest credits.
+ */
+export function removeCyclePayment(
+  debtId: string,
+  amount: number,
+  interestPortion: number,
+  principalPortion: number,
+  dueDay: number = 1,
+  now: Date = new Date()
+): DebtCyclePaymentRecord | null {
+  if (typeof window === "undefined") return null;
+  const cycleKey = getCurrentCycleKey(dueDay, now);
+  const existing = readRawRecord(debtId, cycleKey);
+  if (!existing) return null;
+
+  const cleanAmt = Math.max(0, amount || 0);
+  const cleanInt = Math.max(0, interestPortion || 0);
+  const cleanPrin = Math.max(0, principalPortion || 0);
+
+  // Remove the latest matching payment entry if present
+  const payments = [...existing.payments];
+  const matchIdx = [...payments]
+    .reverse()
+    .findIndex((p) => Math.abs(p.amount - cleanAmt) < 0.02);
+  if (matchIdx >= 0) {
+    payments.splice(payments.length - 1 - matchIdx, 1);
+  }
+
+  const updated: DebtCyclePaymentRecord = {
+    ...existing,
+    totalPaidThisCycle: Math.max(0, Math.round((existing.totalPaidThisCycle - cleanAmt) * 100) / 100),
+    interestPaidThisCycle: Math.max(0, Math.round((existing.interestPaidThisCycle - cleanInt) * 100) / 100),
+    principalPaidThisCycle: Math.max(0, Math.round((existing.principalPaidThisCycle - cleanPrin) * 100) / 100),
+    payments,
+  };
+
+  writeRawRecord(debtId, cycleKey, updated);
+  return updated;
+}

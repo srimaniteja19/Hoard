@@ -1,9 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import {
   calculatePaymentSplit,
   getCurrentCycleKey,
   getPreviousCycleKey,
   getDebtCycleRecord,
+  recordCyclePayment,
+  removeCyclePayment,
 } from "./debtCycleTracker";
 
 describe("Debt Payment Cycle Tracker & Interest Memory", () => {
@@ -79,5 +81,36 @@ describe("Debt Payment Cycle Tracker & Interest Memory", () => {
     expect(record.interestPaidThisCycle).toBe(0);
     expect(record.carriedOverInterest).toBe(0);
     expect(record.carriedOverInterestApplied).toBe(false);
+  });
+
+  it("removeCyclePayment safely subtracts deleted payment totals when window/localStorage is present", () => {
+    // In Node vitest environment without DOM, removeCyclePayment returns null safely.
+    // When mocked with localStorage, it rolls back totals without going negative.
+    const store: Record<string, string> = {};
+    const origWindow = (globalThis as any).window;
+    const origStorage = (globalThis as any).localStorage;
+    try {
+      (globalThis as any).window = {};
+      (globalThis as any).localStorage = {
+        getItem: (k: string) => store[k] ?? null,
+        setItem: (k: string, v: string) => {
+          store[k] = v;
+        },
+      };
+      const fixedNow = new Date("2026-08-15T12:00:00Z");
+      const { record } = recordCyclePayment("debt-rb", 200, 50, "Extra", 1, fixedNow);
+      expect(record.interestPaidThisCycle).toBe(50);
+      expect(record.principalPaidThisCycle).toBe(150);
+
+      const reverted = removeCyclePayment("debt-rb", 200, 50, 150, 1, fixedNow);
+      expect(reverted).not.toBeNull();
+      expect(reverted!.totalPaidThisCycle).toBe(0);
+      expect(reverted!.interestPaidThisCycle).toBe(0);
+      expect(reverted!.principalPaidThisCycle).toBe(0);
+      expect(reverted!.payments).toHaveLength(0);
+    } finally {
+      (globalThis as any).window = origWindow;
+      (globalThis as any).localStorage = origStorage;
+    }
   });
 });

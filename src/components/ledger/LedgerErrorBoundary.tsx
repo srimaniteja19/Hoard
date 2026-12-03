@@ -38,34 +38,24 @@ export class LedgerErrorBoundary extends Component<Props, State> {
   render() {
     if (this.state.hasError) {
       return (
-        <div
-          style={{
-            background: "#FFF1F2",
-            border: "2px solid #E11D48",
-            boxShadow: "4px 4px 0 #000000",
-            padding: "24px",
-            borderRadius: "4px",
-            textAlign: "center",
-            margin: "16px 0",
-          }}
-        >
-          <div style={{ display: "inline-flex", padding: "10px", background: "#FFE4E6", borderRadius: "50%", marginBottom: "12px", border: "1.5px solid #E11D48" }}>
-            <ShieldAlert size={24} color="#BE123C" />
+        <div className="lg-error-boundary" role="alert">
+          <div className="lg-error-boundary__icon">
+            <ShieldAlert size={22} strokeWidth={2} aria-hidden="true" />
           </div>
-          <h3 style={{ fontFamily: "var(--display)", fontSize: "18px", fontWeight: 900, color: "#9F1239", margin: "0 0 6px 0" }}>
-            {this.props.fallbackTitle || "FINANCIAL MODULE TEMPORARILY UNAVAILABLE"}
+          <h3 className="lg-error-boundary__title">
+            {this.props.fallbackTitle || "Financial Module Unavailable"}
           </h3>
-          <p style={{ fontFamily: "var(--mono)", fontSize: "12px", color: "#881337", maxWidth: "480px", margin: "0 auto 16px auto", lineHeight: 1.45 }}>
-            {this.state.error?.message || "An unexpected rendering glitch occurred. Click retry to recover without losing your ledger data."}
+          <p className="lg-error-boundary__copy">
+            {this.state.error?.message ||
+              "An unexpected rendering issue occurred. Retry to recover without losing your ledger data."}
           </p>
           <button
             type="button"
             className="btn-ledger btn-ledger-primary"
             onClick={this.handleReset}
-            style={{ fontSize: "11px", padding: "8px 18px" }}
           >
-            <RotateCcw size={12} aria-hidden="true" />
-            RETRY MODULE
+            <RotateCcw size={13} strokeWidth={2} aria-hidden="true" />
+            Retry Module
           </button>
         </div>
       );

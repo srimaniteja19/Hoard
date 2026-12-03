@@ -1,52 +1,50 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  FireParameters,
   calculateFireMetrics,
   simulateFireDelta,
-  FireParameters,
 } from "@/lib/ledger/fireCalculator";
 import { formatCurrency, getCurrencySymbol } from "@/lib/ledger/formatters";
 import { playSound } from "@/lib/sound";
 import {
+  AlertTriangle,
+  Check,
   Flame,
-  Sparkles,
-  TrendingUp,
   RotateCcw,
-  Sliders,
-  CheckCircle2,
-  Calendar,
-  Compass,
-  ArrowRight,
-  ShieldCheck,
-  Zap,
+  SlidersHorizontal,
+  Sparkles,
+  X,
 } from "lucide-react";
+import { useModalDialog } from "./useModalDialog";
 
 interface FireFreedomWarRoomProps {
   isOpen: boolean;
   onClose: () => void;
   currentNetWorth: number;
   monthlyExpenses: number;
+  loggedMonthlyLivingSpend?: number;
   monthlySurplus: number;
   currency?: string;
   inrRate?: number;
 }
+
+const LIVING_EXPENSES_STORAGE_KEY = "hoard_fire_monthly_living_expenses";
 
 export const FireFreedomWarRoom: React.FC<FireFreedomWarRoomProps> = ({
   isOpen,
   onClose,
   currentNetWorth,
   monthlyExpenses,
+  loggedMonthlyLivingSpend = 0,
   monthlySurplus,
   currency = "USD",
   inrRate = 86.85,
 }) => {
-  // Tracked ledger outflows (subscriptions + debt minimums) alone drastically
-  // understate real spending — there's no rent/groceries/utilities field
-  // anywhere in the app. Let the user tell us their actual monthly living
-  // expenses so the FIRE number reflects what they'd really need to cover.
-  const LIVING_EXPENSES_STORAGE_KEY = "hoard_fire_monthly_living_expenses";
+  const { titleId } = useModalDialog(isOpen, onClose);
   const [livingExpenses, setLivingExpenses] = useState<number>(0);
+
   useEffect(() => {
     try {
       const stored = localStorage.getItem(LIVING_EXPENSES_STORAGE_KEY);
@@ -55,8 +53,9 @@ export const FireFreedomWarRoom: React.FC<FireFreedomWarRoomProps> = ({
       // ignore
     }
   }, []);
+
   const updateLivingExpenses = (value: number) => {
-    const clean = Math.max(0, value || 0);
+    const clean = Math.max(0, Number.isFinite(value) ? value : 0);
     setLivingExpenses(clean);
     try {
       localStorage.setItem(LIVING_EXPENSES_STORAGE_KEY, String(clean));
@@ -65,31 +64,27 @@ export const FireFreedomWarRoom: React.FC<FireFreedomWarRoomProps> = ({
     }
   };
 
-  // Baseline initial estimates
   const initialAnnualExpenses = Math.max(12000, (monthlyExpenses + livingExpenses) * 12);
   const initialContribution = Math.max(500, monthlySurplus);
 
-  // Interactive Scenario Sliders State
   const [currentAge, setCurrentAge] = useState<number>(28);
   const [contributionBoost, setContributionBoost] = useState<number>(0);
   const [expenseCull, setExpenseCull] = useState<number>(0);
   const [cagrPct, setCagrPct] = useState<number>(10.0);
   const [swrPct, setSwrPct] = useState<number>(4.0);
 
-  // 1. Baseline parameters (without scenario optimizations)
   const baselineParams: FireParameters = useMemo(
     () => ({
       currentNetWorth,
       annualExpenses: initialAnnualExpenses,
       monthlyContribution: initialContribution,
-      expectedCagrPct: 8.5,
+      expectedCagrPct: 10.0,
       safeWithdrawalRatePct: 4.0,
       currentAge,
     }),
     [currentNetWorth, initialAnnualExpenses, initialContribution, currentAge]
   );
 
-  // 2. Active scenario parameters (with interactive sliders)
   const activeParams: FireParameters = useMemo(
     () => ({
       currentNetWorth,
@@ -99,11 +94,23 @@ export const FireFreedomWarRoom: React.FC<FireFreedomWarRoomProps> = ({
       safeWithdrawalRatePct: swrPct,
       currentAge,
     }),
-    [currentNetWorth, initialAnnualExpenses, expenseCull, initialContribution, contributionBoost, cagrPct, swrPct, currentAge]
+    [
+      currentNetWorth,
+      initialAnnualExpenses,
+      expenseCull,
+      initialContribution,
+      contributionBoost,
+      cagrPct,
+      swrPct,
+      currentAge,
+    ]
   );
 
   const metrics = useMemo(() => calculateFireMetrics(activeParams), [activeParams]);
-  const delta = useMemo(() => simulateFireDelta(baselineParams, activeParams), [baselineParams, activeParams]);
+  const delta = useMemo(
+    () => simulateFireDelta(baselineParams, activeParams),
+    [baselineParams, activeParams]
+  );
 
   if (!isOpen) return null;
 
@@ -115,361 +122,244 @@ export const FireFreedomWarRoom: React.FC<FireFreedomWarRoomProps> = ({
     setSwrPct(4.0);
   };
 
+  const currSym = getCurrencySymbol(currency);
+
   return (
     <div className="ledger-modal-overlay" onClick={onClose}>
       <div
-        className="ledger-modal-box"
-        style={{
-          maxWidth: "880px",
-          width: "95vw",
-          maxHeight: "92vh",
-          display: "flex",
-          flexDirection: "column",
-          padding: "0",
-          overflow: "hidden",
-        }}
+        className="ledger-modal-box ledger-modal-box-wide"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* ── HEADER ── */}
-        <div
-          className="ledger-modal-header"
-          style={{
-            padding: "16px 22px",
-            background: "#0A0A0A",
-            color: "#FFFFFF",
-            borderBottom: "2px solid #000000",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            <Flame size={20} color="#FF6B00" aria-hidden="true" />
-            <h2 style={{ color: "#FFFFFF", margin: 0, fontSize: "17px", letterSpacing: "0.04em" }}>
-              FIRE FREEDOM CLOCK &amp; WHAT-IF WAR ROOM
+        <div className="ledger-modal-header">
+          <div className="ledger-modal-title-group">
+            <Flame size={17} strokeWidth={2} style={{ color: "var(--orange)" }} aria-hidden="true" />
+            <h2 id={titleId} className="ledger-modal-title">
+              Financial Independence Projection
             </h2>
-            <span
-              style={{
-                fontFamily: "var(--mono)",
-                fontSize: "10px",
-                fontWeight: 900,
-                background: "#FF6B00",
-                color: "#FFFFFF",
-                padding: "2px 6px",
-                borderRadius: "2px",
-              }}
-            >
-              FINANCIAL INDEPENDENCE
-            </span>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <div className="lg-panel-actions">
             <button
               type="button"
-              className="btn-card-action"
+              className="btn-ledger btn-ledger-secondary btn-ledger-xs"
               onClick={handleReset}
-              style={{
-                background: "#222222",
-                color: "#FFFFFF",
-                borderColor: "#444444",
-                fontSize: "10.5px",
-                display: "flex",
-                alignItems: "center",
-                gap: "4px",
-              }}
             >
-              <RotateCcw size={11} />
-              RESET
+              <RotateCcw size={12} strokeWidth={2} aria-hidden="true" />
+              Reset
             </button>
             <button
               type="button"
-              className="btn-card-action"
+              className="ledger-modal-close-btn"
               onClick={onClose}
-              style={{
-                background: "#222222",
-                color: "#FFFFFF",
-                borderColor: "#444444",
-                padding: "4px 8px",
-              }}
               aria-label="Close modal"
             >
-              ✕
+              <X size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* ── SCROLLABLE BODY ── */}
-        <div style={{ overflowY: "auto", flex: 1, padding: "20px 22px", display: "flex", flexDirection: "column", gap: "20px" }}>
-          
-          {/* ── TOP HERO FREEDOM DIAL & ACCELERATION CALLOUT ── */}
-          <div
-            style={{
-              background: "#0A0A0A",
-              color: "#FFFFFF",
-              border: "2.5px solid #000000",
-              boxShadow: "4px 4px 0 #000000",
-              padding: "20px 24px",
-              borderRadius: "4px",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: "16px",
-            }}
-          >
+        <div className="ledger-modal-body lg-stack-lg">
+          {/* Hero Horizon Banner */}
+          <div className="lg-modal-hero-card">
             <div>
-              <div
-                style={{
-                  fontFamily: "var(--mono)",
-                  fontSize: "10.5px",
-                  fontWeight: 900,
-                  color: "#FF6B00",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.08em",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  marginBottom: "4px",
-                }}
-              >
-                <Sparkles size={12} color="#FF6B00" />
-                PROJECTED FINANCIAL FREEDOM HORIZON
+              <div className="lg-modal-hero-sub">
+                <Sparkles size={13} strokeWidth={2} aria-hidden="true" />
+                Projected Crossover Horizon
               </div>
-              <div
-                style={{
-                  fontFamily: "var(--display)",
-                  fontSize: "36px",
-                  fontWeight: 900,
-                  lineHeight: 1.1,
-                  color: "#FFE600",
-                }}
-              >
+              <div className="lg-modal-hero-val tabular-nums">
                 {metrics.projectedFireYear} · Age {metrics.projectedFireAge}
               </div>
-              <div style={{ fontFamily: "var(--mono)", fontSize: "12px", color: "#A3A3A3", marginTop: "4px" }}>
-                Target Nest Egg: <b>{formatCurrency(metrics.targetFireNumber, 0, currency)}</b> ({formatCurrency(metrics.monthlyPassiveIncomeAtFire, 0, currency)}/mo passive income)
+              <div className="lg-modal-hero-meta tabular-nums">
+                Target nest egg: <strong>{formatCurrency(metrics.targetFireNumber, 0, currency)}</strong>{" "}
+                ({formatCurrency(metrics.monthlyPassiveIncomeAtFire, 0, currency)}/mo at{" "}
+                {swrPct.toFixed(1)}% SWR)
               </div>
             </div>
 
-            {/* Delta Acceleration Pill */}
-            <div
-              style={{
-                background: delta.yearsReclaimed > 0 ? "#166534" : "#222222",
-                border: `1.5px solid ${delta.yearsReclaimed > 0 ? "#22C55E" : "#444444"}`,
-                padding: "12px 16px",
-                borderRadius: "3px",
-                textAlign: "right",
-              }}
-            >
-              <div style={{ fontFamily: "var(--mono)", fontSize: "9.5px", fontWeight: 900, color: "#86EFAC", textTransform: "uppercase" }}>
-                TIME RECLAIMED
-              </div>
-              <div style={{ fontFamily: "var(--display)", fontSize: "24px", fontWeight: 900, color: "#FFFFFF" }}>
-                {delta.yearsReclaimed > 0 ? `⚡ +${delta.yearsReclaimed} YRS` : "BASELINE"}
-              </div>
-              <div style={{ fontFamily: "var(--mono)", fontSize: "10.5px", color: "#D1D5DB" }}>
+            <div className={`lg-modal-delta-pill ${delta.yearsReclaimed > 0 ? "is-pos" : ""}`}>
+              <span className="lg-modal-delta-label">Time delta</span>
+              <strong className="lg-modal-delta-val tabular-nums">
                 {delta.yearsReclaimed > 0
-                  ? `Retire ${delta.yearsReclaimed} years earlier than status quo`
-                  : "Drag sliders below to accelerate"}
-              </div>
-            </div>
-          </div>
-
-          {/* ── PROGRESS BAR TOWARD FIRE NUMBER ── */}
-          <div
-            style={{
-              background: "#FFFFFF",
-              border: "1.5px solid #0A0A0A",
-              boxShadow: "3px 3px 0 #0A0A0A",
-              padding: "16px 18px",
-              borderRadius: "3px",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "8px", fontFamily: "var(--mono)", fontSize: "11px", fontWeight: 900 }}>
-              <span>CURRENT PROGRESS: <b>{metrics.currentProgressPct}%</b> OF TARGET</span>
-              <span style={{ color: "#166534" }}>
-                {formatCurrency(currentNetWorth, 0, currency)} / {formatCurrency(metrics.targetFireNumber, 0, currency)}
+                  ? `+${delta.yearsReclaimed} yrs saved`
+                  : delta.yearsReclaimed < 0
+                    ? `${delta.yearsReclaimed} yrs`
+                    : "Baseline"}
+              </strong>
+              <span className="lg-modal-delta-sub">
+                {delta.yearsReclaimed > 0
+                  ? "Earlier than status quo"
+                  : "Adjust levers below"}
               </span>
             </div>
+          </div>
 
-            <div
-              style={{
-                width: "100%",
-                height: "16px",
-                background: "#F1F5F9",
-                border: "1.5px solid #0A0A0A",
-                borderRadius: "2px",
-                overflow: "hidden",
-                position: "relative",
-              }}
-            >
+          {/* Progress Track */}
+          <div className="lg-panel lg-panel-compact">
+            <div className="lg-panel-header">
+              <span className="lg-panel-title tabular-nums">
+                Progress Toward Target: {metrics.currentProgressPct}%
+              </span>
+              <span className="lg-panel-badge tabular-nums">
+                {formatCurrency(currentNetWorth, 0, currency)} /{" "}
+                {formatCurrency(metrics.targetFireNumber, 0, currency)}
+              </span>
+            </div>
+            <div className="inv-bar-track lg-bar-track-tall" aria-hidden="true">
               <div
+                className="inv-bar-fill"
                 style={{
                   width: `${Math.max(2, Math.min(100, metrics.currentProgressPct))}%`,
-                  height: "100%",
-                  background: "linear-gradient(90deg, #FF6B00 0%, #FFE600 100%)",
-                  transition: "width 0.3s ease",
+                  backgroundColor: "var(--orange)",
                 }}
               />
             </div>
           </div>
 
-          {/* ── MONTHLY LIVING EXPENSES INPUT ── */}
-          <div
-            style={{
-              background: livingExpenses > 0 ? "#F8FAFC" : "#FFF7ED",
-              border: `2px solid ${livingExpenses > 0 ? "#0A0A0A" : "#EA580C"}`,
-              boxShadow: `3.5px 3.5px 0 ${livingExpenses > 0 ? "#0A0A0A" : "#EA580C"}`,
-              padding: "14px 18px",
-              borderRadius: "3px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "8px",
-            }}
-          >
-            <label htmlFor="fire-living-expenses" style={{ fontFamily: "var(--mono)", fontSize: "11px", fontWeight: 900, textTransform: "uppercase" }}>
-              Monthly Living Expenses (rent, food, utilities, insurance, etc.)
-            </label>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{ fontFamily: "var(--mono)", fontWeight: 900 }}>{getCurrencySymbol(currency)}</span>
-              <input
-                id="fire-living-expenses"
-                type="number"
-                min="0"
-                step="50"
-                value={livingExpenses || ""}
-                placeholder="0"
-                onChange={(e) => updateLivingExpenses(Number(e.target.value))}
-                style={{
-                  fontFamily: "var(--mono)",
-                  fontSize: "13px",
-                  fontWeight: 800,
-                  padding: "6px 8px",
-                  border: "1.5px solid #0A0A0A",
-                  borderRadius: "3px",
-                  width: "140px",
-                }}
-              />
-              <span style={{ fontFamily: "var(--mono)", fontSize: "10.5px", color: "#666" }}>/month</span>
-            </div>
-            {livingExpenses <= 0 && (
-              <div style={{ fontFamily: "var(--mono)", fontSize: "10.5px", color: "#9A3412", fontWeight: 700 }}>
-                ⚠ Without this, your FIRE number only accounts for subscriptions + debt minimums — it will be a
-                large underestimate of what you actually need to retire on.
+          {/* Living Expenses Input */}
+          <div className="lg-panel lg-panel-compact">
+            <div className="ledger-field">
+              <label htmlFor="fire-living-expenses">
+                Monthly Core Living Expenses (rent, food, utilities, transport)
+              </label>
+              <div className="lg-inline-input-row">
+                <div className="ledger-input-amount-wrapper lg-input-narrow">
+                  <span className="ledger-input-prefix">{currSym}</span>
+                  <input
+                    id="fire-living-expenses"
+                    type="number"
+                    min="0"
+                    step="50"
+                    value={livingExpenses || ""}
+                    placeholder="0"
+                    onChange={(e) => updateLivingExpenses(Number(e.target.value))}
+                    className="ledger-input-number tabular-nums"
+                  />
+                </div>
+                <span className="lg-inline-meta">/ month added to fixed obligations</span>
+                {livingExpenses === 0 && loggedMonthlyLivingSpend > 0 && (
+                  <button
+                    type="button"
+                    className="btn-ledger btn-ledger-secondary btn-ledger-xs tabular-nums"
+                    onClick={() => {
+                      playSound.click();
+                      updateLivingExpenses(Math.round(loggedMonthlyLivingSpend));
+                    }}
+                  >
+                    Use tracked spend ({formatCurrency(loggedMonthlyLivingSpend, 0, currency)}/mo)
+                  </button>
+                )}
               </div>
-            )}
+              {livingExpenses <= 0 && (
+                <div className="lg-inline-banner lg-inline-banner-warn">
+                  <AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
+                  <span>
+                    Without core living expenses, this target only reflects subscriptions and debt minimums.
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
 
-          {/* ── INTERACTIVE WHAT-IF SLIDERS ── */}
-          <div
-            style={{
-              background: "#F8FAFC",
-              border: "2px solid #0A0A0A",
-              boxShadow: "3.5px 3.5px 0 #0A0A0A",
-              padding: "18px 20px",
-              borderRadius: "3px",
-              display: "flex",
-              flexDirection: "column",
-              gap: "16px",
-            }}
-          >
-            <div style={{ fontFamily: "var(--mono)", fontSize: "11px", fontWeight: 900, textTransform: "uppercase", display: "flex", alignItems: "center", gap: "6px" }}>
-              <Sliders size={13} />
-              INTERACTIVE COMPOUND ACCELERATORS &amp; SCENARIOS
+          {/* Scenario Levers */}
+          <section className="lg-panel">
+            <div className="lg-panel-header">
+              <div className="lg-panel-title-wrap">
+                <SlidersHorizontal size={15} strokeWidth={2} aria-hidden="true" />
+                <h3 className="lg-panel-title">Scenario Levers</h3>
+              </div>
+              <span className="lg-panel-badge">Interactive model</span>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "16px" }}>
-              {/* Slider 1: Monthly SIP / Contribution Boost */}
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--mono)", fontSize: "11px", marginBottom: "4px" }}>
-                  <span>Monthly Investment Boost:</span>
-                  <b style={{ color: "#15803D" }}>+{formatCurrency(contributionBoost, 0, currency)}/mo</b>
+            <div className="inv-sim-controls lg-grid-2">
+              <div className="inv-sim-field">
+                <div className="inv-sim-field-head">
+                  <label htmlFor="fire-boost">Monthly Contribution Boost</label>
+                  <span className="tabular-nums" style={{ color: "var(--mint)" }}>
+                    +{formatCurrency(contributionBoost, 0, currency)}/mo
+                  </span>
                 </div>
                 <input
+                  id="fire-boost"
                   type="range"
-                  min="0"
-                  max="3000"
-                  step="100"
+                  min={0}
+                  max={3000}
+                  step={100}
                   value={contributionBoost}
-                  onChange={(e) => {
-                    setContributionBoost(Number(e.target.value));
-                    playSound.click();
-                  }}
-                  style={{ width: "100%", cursor: "pointer", accentColor: "#16A34A" }}
+                  onChange={(e) => setContributionBoost(Number(e.target.value))}
+                  className="lg-range"
                 />
-                <div style={{ fontFamily: "var(--mono)", fontSize: "9.5px", color: "#666", display: "flex", justifyContent: "space-between" }}>
+                <div className="lg-range-meta tabular-nums">
                   <span>+$0</span>
-                  <span>+₹{(contributionBoost * inrRate).toLocaleString()} INR/mo</span>
+                  <span>+₹{Math.round(contributionBoost * inrRate).toLocaleString()} INR</span>
                   <span>+$3,000</span>
                 </div>
               </div>
 
-              {/* Slider 2: Subscription & Fixed Burn Culling */}
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--mono)", fontSize: "11px", marginBottom: "4px" }}>
-                  <span>Burn / Subscription Cull:</span>
-                  <b style={{ color: "#DC2626" }}>-{formatCurrency(expenseCull, 0, currency)}/mo</b>
+              <div className="inv-sim-field">
+                <div className="inv-sim-field-head">
+                  <label htmlFor="fire-cull">Monthly Expense Reduction</label>
+                  <span className="tabular-nums" style={{ color: "var(--pink)" }}>
+                    -{formatCurrency(expenseCull, 0, currency)}/mo
+                  </span>
                 </div>
                 <input
+                  id="fire-cull"
                   type="range"
-                  min="0"
-                  max="600"
-                  step="25"
+                  min={0}
+                  max={600}
+                  step={25}
                   value={expenseCull}
-                  onChange={(e) => {
-                    setExpenseCull(Number(e.target.value));
-                    playSound.click();
-                  }}
-                  style={{ width: "100%", cursor: "pointer", accentColor: "#DC2626" }}
+                  onChange={(e) => setExpenseCull(Number(e.target.value))}
+                  className="lg-range"
                 />
-                <div style={{ fontFamily: "var(--mono)", fontSize: "9.5px", color: "#666", display: "flex", justifyContent: "space-between" }}>
+                <div className="lg-range-meta tabular-nums">
                   <span>-$0</span>
                   <span>Lowers target by {formatCurrency(expenseCull * 12 * 25, 0, currency)}</span>
                   <span>-$600</span>
                 </div>
               </div>
 
-              {/* Slider 3: Portfolio CAGR Return */}
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--mono)", fontSize: "11px", marginBottom: "4px" }}>
-                  <span>Portfolio Compounding CAGR:</span>
-                  <b style={{ color: "#2563EB" }}>{cagrPct.toFixed(1)}%</b>
+              <div className="inv-sim-field">
+                <div className="inv-sim-field-head">
+                  <label htmlFor="fire-cagr">Portfolio Annual Return (CAGR)</label>
+                  <span className="tabular-nums">{cagrPct.toFixed(1)}%</span>
                 </div>
                 <input
+                  id="fire-cagr"
                   type="range"
-                  min="6.0"
-                  max="16.0"
-                  step="0.5"
+                  min={6}
+                  max={16}
+                  step={0.5}
                   value={cagrPct}
-                  onChange={(e) => {
-                    setCagrPct(Number(e.target.value));
-                    playSound.click();
-                  }}
-                  style={{ width: "100%", cursor: "pointer", accentColor: "#2563EB" }}
+                  onChange={(e) => setCagrPct(Number(e.target.value))}
+                  className="lg-range"
                 />
-                <div style={{ fontFamily: "var(--mono)", fontSize: "9.5px", color: "#666", display: "flex", justifyContent: "space-between" }}>
-                  <span>6% (Conservative)</span>
-                  <span>10% (S&P 500)</span>
-                  <span>16% (Growth SIPs)</span>
+                <div className="lg-range-meta">
+                  <span>6% Conservative</span>
+                  <span>10% Index Baseline</span>
+                  <span>16% High Growth</span>
                 </div>
               </div>
 
-              {/* Slider 4: Current Age */}
-              <div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "var(--mono)", fontSize: "11px", marginBottom: "4px" }}>
-                  <span>Current Starting Age:</span>
-                  <b style={{ color: "#7C3AED" }}>Age {currentAge}</b>
+              <div className="inv-sim-field">
+                <div className="inv-sim-field-head">
+                  <label htmlFor="fire-age">Current Age</label>
+                  <span className="tabular-nums">Age {currentAge}</span>
                 </div>
                 <input
+                  id="fire-age"
                   type="range"
-                  min="18"
-                  max="65"
-                  step="1"
+                  min={18}
+                  max={65}
+                  step={1}
                   value={currentAge}
-                  onChange={(e) => {
-                    setCurrentAge(Number(e.target.value));
-                    playSound.click();
-                  }}
-                  style={{ width: "100%", cursor: "pointer", accentColor: "#7C3AED" }}
+                  onChange={(e) => setCurrentAge(Number(e.target.value))}
+                  className="lg-range"
                 />
-                <div style={{ fontFamily: "var(--mono)", fontSize: "9.5px", color: "#666", display: "flex", justifyContent: "space-between" }}>
+                <div className="lg-range-meta">
                   <span>18</span>
                   <span>Age {currentAge}</span>
                   <span>65</span>
@@ -477,104 +367,74 @@ export const FireFreedomWarRoom: React.FC<FireFreedomWarRoomProps> = ({
               </div>
             </div>
 
-            {/* SWR Presets Selection */}
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", paddingTop: "8px", borderTop: "1px solid #E2E8F0" }}>
-              <span style={{ fontFamily: "var(--mono)", fontSize: "10.5px", fontWeight: 900 }}>
-                SAFE WITHDRAWAL RULE:
-              </span>
-              {[
-                { label: "Standard (4.0%)", val: 4.0, desc: "25x Annual Expenses" },
-                { label: "Fat FIRE (3.3%)", val: 3.3, desc: "30x Conservative" },
-                { label: "Lean FIRE (5.0%)", val: 5.0, desc: "20x Fast Freedom" },
-              ].map((rule) => (
-                <button
-                  key={rule.val}
-                  type="button"
-                  onClick={() => {
-                    setSwrPct(rule.val);
-                    playSound.click();
-                  }}
-                  style={{
-                    fontFamily: "var(--mono)",
-                    fontSize: "10px",
-                    fontWeight: 900,
-                    padding: "3px 8px",
-                    background: swrPct === rule.val ? "#0A0A0A" : "#FFFFFF",
-                    color: swrPct === rule.val ? "#FFE600" : "#444444",
-                    border: "1.5px solid #0A0A0A",
-                    borderRadius: "2px",
-                    cursor: "pointer",
-                  }}
-                >
-                  {rule.label}
-                </button>
-              ))}
+            <div className="lg-swr-row">
+              <span className="lg-swr-label">Safe Withdrawal Rate:</span>
+              <div className="lg-filter-pills">
+                {[
+                  { label: "Standard (4.0%)", val: 4.0 },
+                  { label: "Conservative (3.3%)", val: 3.3 },
+                  { label: "Flexible (5.0%)", val: 5.0 },
+                ].map((rule) => (
+                  <button
+                    key={rule.val}
+                    type="button"
+                    className={`lg-filter-pill ${swrPct === rule.val ? "active" : ""}`}
+                    onClick={() => {
+                      playSound.click();
+                      setSwrPct(rule.val);
+                    }}
+                  >
+                    {rule.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          </section>
 
-          {/* ── MILESTONE HORIZON CHECKPOINTS ── */}
-          <div>
-            <div style={{ fontFamily: "var(--mono)", fontSize: "11px", fontWeight: 900, textTransform: "uppercase", marginBottom: "10px" }}>
-              🏁 WEALTH ACCELERATION CHECKPOINTS
+          {/* Milestones */}
+          <section className="lg-panel">
+            <div className="lg-panel-header">
+              <div className="lg-panel-title-wrap">
+                <Sparkles size={15} strokeWidth={2} aria-hidden="true" />
+                <h3 className="lg-panel-title">Independence Milestones</h3>
+              </div>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "10px" }}>
+            <div className="lg-stats-grid lg-stats-grid-4">
               {metrics.milestones.map((m, idx) => (
                 <div
                   key={idx}
-                  style={{
-                    background: m.achieved ? "#DCFCE7" : "#FFFFFF",
-                    border: `1.5px solid ${m.achieved ? "#16A34A" : "#0A0A0A"}`,
-                    boxShadow: "2px 2px 0 #0A0A0A",
-                    padding: "10px 12px",
-                    borderRadius: "3px",
-                  }}
+                  className={`lg-stat-card ${m.achieved ? "is-achieved" : ""}`}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ fontFamily: "var(--mono)", fontSize: "9.5px", fontWeight: 900, color: m.achieved ? "#15803D" : "#666666" }}>
-                      {m.label}
-                    </span>
-                    {m.achieved && <span style={{ color: "#16A34A", fontSize: "11px" }}>✓</span>}
+                  <div className="lg-stat-head">
+                    <span className="lg-stat-label">{m.label}</span>
+                    {m.achieved && (
+                      <Check size={14} strokeWidth={2.5} style={{ color: "var(--mint)" }} aria-hidden="true" />
+                    )}
                   </div>
-                  <div style={{ fontFamily: "var(--display)", fontSize: "16px", fontWeight: 900, color: "#0A0A0A", margin: "2px 0" }}>
+                  <div className="lg-stat-value tabular-nums">
                     {formatCurrency(m.targetAmount, 0, currency)}
                   </div>
-                  <div style={{ fontFamily: "var(--mono)", fontSize: "10px", color: "#555555" }}>
+                  <div className="lg-stat-sub tabular-nums">
                     {m.achieved
-                      ? "Achieved!"
+                      ? "Achieved"
                       : m.yearAtMilestone
-                      ? `${m.yearAtMilestone} (Age ${m.ageAtMilestone})`
-                      : "Pending"}
+                        ? `${m.yearAtMilestone} (Age ${m.ageAtMilestone})`
+                        : "Pending"}
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-
+          </section>
         </div>
 
-        {/* ── MODAL FOOTER ── */}
-        <div
-          className="ledger-modal-footer"
-          style={{
-            padding: "14px 22px",
-            borderTop: "1.5px solid #0A0A0A",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            background: "#FAFAFA",
-          }}
-        >
-          <div style={{ fontFamily: "var(--mono)", fontSize: "11px", color: "#555" }}>
-            Monthly Inflow: <b>+{formatCurrency(activeParams.monthlyContribution, 0, currency)}/mo</b> compounding at <b>{cagrPct}%</b>
+        <div className="ledger-modal-footer">
+          <div className="lg-inline-meta tabular-nums">
+            Deploying <strong>+{formatCurrency(activeParams.monthlyContribution, 0, currency)}/mo</strong> at{" "}
+            <strong>{cagrPct.toFixed(1)}%</strong> CAGR
           </div>
-          <button
-            type="button"
-            className="btn-ledger btn-ledger-primary"
-            onClick={onClose}
-            style={{ fontSize: "11px" }}
-          >
-            DONE / CLOSE
+          <button type="button" className="btn-ledger btn-ledger-primary" onClick={onClose}>
+            Done
           </button>
         </div>
       </div>

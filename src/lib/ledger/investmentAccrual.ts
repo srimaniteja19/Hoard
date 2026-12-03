@@ -95,7 +95,7 @@ export function mapAssetTypeToNetWorthCategory(assetType: string): AssetCategory
 export async function syncInvestmentWithNetWorthAsset(
   userId: string,
   investment: FinancialInvestmentRow
-): Promise<string | null> {
+): Promise<{ asset: FinancialAssetRow; investment: FinancialInvestmentRow } | null> {
   const targetCategory = mapAssetTypeToNetWorthCategory(investment.assetType);
   const currentVal = investment.currentValuation !== null && investment.currentValuation !== undefined
     ? investment.currentValuation
@@ -113,13 +113,13 @@ export async function syncInvestmentWithNetWorthAsset(
         ? existingNotes
         : `${existingNotes} [currency:${invCurrency}]`.trim();
 
-      await updateAsset(userId, existing.id, {
+      const updatedAsset = await updateAsset(userId, existing.id, {
         value: currentVal,
         institution: investment.platform || existing.institution,
         expectedYield: investment.expectedReturnRate ?? existing.expectedYield,
         notes: updatedNotes,
       });
-      return existing.id;
+      return { asset: updatedAsset || existing, investment };
     }
   }
 
@@ -138,16 +138,18 @@ export async function syncInvestmentWithNetWorthAsset(
       ? existingNotes
       : `${existingNotes} [currency:${invCurrency}]`.trim();
 
-    await updateAsset(userId, matched.id, {
+    const updatedAsset = await updateAsset(userId, matched.id, {
       value: currentVal,
       institution: investment.platform || matched.institution,
       expectedYield: investment.expectedReturnRate ?? matched.expectedYield,
       notes: updatedNotes,
     });
+    let finalInvestment = investment;
     if (investment.targetAssetId !== matched.id) {
-      await updateInvestment(userId, investment.id, { targetAssetId: matched.id });
+      const linked = await updateInvestment(userId, investment.id, { targetAssetId: matched.id });
+      if (linked) finalInvestment = linked;
     }
-    return matched.id;
+    return { asset: updatedAsset || matched, investment: finalInvestment };
   }
 
   // 3. Auto-create new Net Worth Asset if not linked yet
@@ -161,8 +163,8 @@ export async function syncInvestmentWithNetWorthAsset(
     notes: `Auto-linked from Recurring SIP: ${investment.name} [currency:${invCurrency}]`,
   });
 
-  await updateInvestment(userId, investment.id, { targetAssetId: created.id });
-  return created.id;
+  const linked = await updateInvestment(userId, investment.id, { targetAssetId: created.id });
+  return { asset: created, investment: linked || { ...investment, targetAssetId: created.id } };
 }
 
 /**
@@ -172,7 +174,12 @@ export async function executeManualSIP(
   userId: string,
   investmentId: string,
   customAmount?: number
-): Promise<{ investment: FinancialInvestmentRow; addedAmount: number; newTotal: number }> {
+): Promise<{
+  investment: FinancialInvestmentRow;
+  addedAmount: number;
+  newTotal: number;
+  syncedAsset: FinancialAssetRow | null;
+}> {
   const investment = await getInvestmentById(userId, investmentId);
   if (!investment) {
     throw new Error("Investment not found");
@@ -200,9 +207,14 @@ export async function executeManualSIP(
   }
 
   // Sync with Net Worth Asset
-  await syncInvestmentWithNetWorthAsset(userId, updated);
+  const synced = await syncInvestmentWithNetWorthAsset(userId, updated);
 
-  return { investment: updated, addedAmount, newTotal };
+  return {
+    investment: synced?.investment || updated,
+    addedAmount,
+    newTotal,
+    syncedAsset: synced?.asset || null,
+  };
 }
 
 // Sub-month cadences accrue on a fixed day-count cycle — day-of-month
@@ -335,13 +347,21 @@ export function getNextAccrualDate(
   }
 
   const interval = CALENDAR_CADENCE_MONTHS[cadence] ?? 1;
+  const clampToMonth = (year: number, monthIdx: number, day: number) => {
+    const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+    return new Date(year, monthIdx, Math.min(day, daysInMonth));
+  };
+
   if (!lastAccruedMonth) {
-    return new Date(now.getFullYear(), now.getMonth(), targetDay);
+    return clampToMonth(now.getFullYear(), now.getMonth(), targetDay);
   }
   const [lastYearStr, lastMonthStr] = lastAccruedMonth.split("-");
   const lastYear = Number(lastYearStr);
   const lastMonthIdx = Number(lastMonthStr) - 1;
-  return new Date(lastYear, lastMonthIdx + interval, targetDay);
+  const totalMonths = lastYear * 12 + lastMonthIdx + interval;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonthIdx = totalMonths % 12;
+  return clampToMonth(targetYear, targetMonthIdx, targetDay);
 }
 
 /**
@@ -381,8 +401,8 @@ export async function processAutomaticInvestmentAccruals(
       });
 
       if (updated) {
-        await syncInvestmentWithNetWorthAsset(userId, updated);
-        updatedList.push(updated);
+        const synced = await syncInvestmentWithNetWorthAsset(userId, updated);
+        updatedList.push(synced?.investment || updated);
         continue;
       }
     } catch (err) {

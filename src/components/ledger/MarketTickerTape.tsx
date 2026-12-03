@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { LiveMarketPricesPayload } from "@/lib/ledger/marketTypes";
 import { playSound } from "@/lib/sound";
-import { Sparkles, Pin, Star } from "lucide-react";
+import { Coins, Search, Star, ArrowUpRight } from "lucide-react";
 
 interface MarketTickerTapeProps {
   onOpenOracle: () => void;
@@ -19,8 +19,12 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
   pinnedIds: externalPinnedIds,
 }) => {
   const [data, setData] = useState<LiveMarketPricesPayload | null>(initialData || null);
-  const [loading, setLoading] = useState(!initialData);
-  const [localPinnedIds, setLocalPinnedIds] = useState<string[]>(["GOLD_24K", "SILVER_999", "bitcoin", "ethereum"]);
+  const [localPinnedIds, setLocalPinnedIds] = useState<string[]>([
+    "GOLD_24K",
+    "SILVER_999",
+    "bitcoin",
+    "ethereum",
+  ]);
 
   useEffect(() => {
     try {
@@ -52,13 +56,11 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
           setData(json);
         }
       } catch {
-        // fallback
-      } finally {
-        setLoading(false);
+        // ignore network failures on ticker
       }
     };
 
-    fetchMarketData();
+    void fetchMarketData();
   }, [initialData]);
 
   if (!data) return null;
@@ -74,88 +76,83 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
   const axisGold = data.investedFunds.find((f) => f.schemeCode === 120473);
   const quantSmallCap = data.investedFunds.find((f) => f.schemeCode === 120828);
   const rivn = data.stocks.find((s) => s.symbol === "RIVN");
+  const voo = data.stocks.find((s) => s.symbol === "VOO");
 
   const allTickerItems = [
-    {
+    gold24k && {
       id: "GOLD_24K",
-      label: "👑 24K GOLD",
-      val: `₹${gold24k?.pricePerGramInr.toLocaleString()}/g · $${gold24k?.pricePerOzUsd.toLocaleString()}/oz`,
-      change: gold24k?.change24hPct ?? 0.25,
-      isPositive: (gold24k?.change24hPct ?? 0) >= 0,
+      label: "24K Gold",
+      val: `₹${gold24k.pricePerGramInr.toLocaleString()}/g · $${gold24k.pricePerOzUsd.toLocaleString()}/oz`,
+      change: gold24k.change24hPct ?? 0,
     },
-    {
+    silver && {
       id: "SILVER_999",
-      label: "🥈 SILVER 999",
-      val: `₹${silver?.pricePerGramInr.toFixed(1)}/g · $${silver?.pricePerOzUsd.toFixed(2)}/oz`,
-      change: silver?.change24hPct ?? 0.3,
-      isPositive: (silver?.change24hPct ?? 0) >= 0,
+      label: "Silver 999",
+      val: `₹${silver.pricePerGramInr.toFixed(1)}/g · $${silver.pricePerOzUsd.toFixed(2)}/oz`,
+      change: silver.change24hPct ?? 0,
     },
-    {
+    platinum && {
       id: "PLATINUM",
-      label: "💎 PLATINUM",
-      val: `₹${platinum?.pricePerGramInr.toLocaleString()}/g · $${platinum?.pricePerOzUsd.toLocaleString()}/oz`,
-      change: platinum?.change24hPct ?? 0.2,
-      isPositive: (platinum?.change24hPct ?? 0) >= 0,
+      label: "Platinum",
+      val: `₹${platinum.pricePerGramInr.toLocaleString()}/g · $${platinum.pricePerOzUsd.toLocaleString()}/oz`,
+      change: platinum.change24hPct ?? 0,
     },
-    {
+    btc && {
       id: "bitcoin",
-      label: "₿ BTC",
-      val: `$${btc?.priceUsd.toLocaleString()} · ₹${Math.round((btc?.priceInr || 0) / 100000).toFixed(1)}L`,
-      change: btc?.change24hUsd ?? 0.58,
-      isPositive: (btc?.change24hUsd ?? 0) >= 0,
+      label: "BTC",
+      val: `$${btc.priceUsd.toLocaleString()} · ₹${(btc.priceInr / 100000).toFixed(1)}L`,
+      change: btc.change24hUsd ?? 0,
     },
-    {
+    eth && {
       id: "ethereum",
-      label: "Ξ ETH",
-      val: `$${eth?.priceUsd.toLocaleString()} · ₹${Math.round(eth?.priceInr || 0).toLocaleString()}`,
-      change: eth?.change24hUsd ?? 0.62,
-      isPositive: (eth?.change24hUsd ?? 0) >= 0,
+      label: "ETH",
+      val: `$${eth.priceUsd.toLocaleString()} · ₹${Math.round(eth.priceInr).toLocaleString()}`,
+      change: eth.change24hUsd ?? 0,
     },
-    {
+    sol && {
       id: "solana",
-      label: "◎ SOL",
-      val: `$${sol?.priceUsd.toFixed(2)} · ₹${Math.round(sol?.priceInr || 0).toLocaleString()}`,
-      change: sol?.change24hUsd ?? 0.85,
-      isPositive: (sol?.change24hUsd ?? 0) >= 0,
+      label: "SOL",
+      val: `$${sol.priceUsd.toFixed(2)} · ₹${Math.round(sol.priceInr).toLocaleString()}`,
+      change: sol.change24hUsd ?? 0,
     },
-    {
+    bnb && {
       id: "binancecoin",
-      label: "🔶 BNB",
-      val: `$${bnb?.priceUsd.toFixed(1)} · ₹${Math.round(bnb?.priceInr || 0).toLocaleString()}`,
-      change: bnb?.change24hUsd ?? 0.49,
-      isPositive: (bnb?.change24hUsd ?? 0) >= 0,
+      label: "BNB",
+      val: `$${bnb.priceUsd.toFixed(1)} · ₹${Math.round(bnb.priceInr).toLocaleString()}`,
+      change: bnb.change24hUsd ?? 0,
     },
-    {
+    xrp && {
       id: "ripple",
-      label: "✕ XRP",
-      val: `$${xrp?.priceUsd.toFixed(2)} · ₹${xrp?.priceInr.toFixed(1)}`,
-      change: xrp?.change24hUsd ?? 0.42,
-      isPositive: (xrp?.change24hUsd ?? 0) >= 0,
+      label: "XRP",
+      val: `$${xrp.priceUsd.toFixed(2)} · ₹${xrp.priceInr.toFixed(1)}`,
+      change: xrp.change24hUsd ?? 0,
     },
-    {
+    axisGold && {
       id: "mf-120473",
-      label: "📈 AXIS GOLD NAV",
-      val: `₹${axisGold?.navInr.toFixed(2)} ($${axisGold?.navUsd.toFixed(2)})`,
-      change: axisGold?.change24hPct ?? 0.35,
-      isPositive: true,
+      label: "Axis Gold NAV",
+      val: `₹${axisGold.navInr.toFixed(2)} ($${axisGold.navUsd.toFixed(2)})`,
+      change: axisGold.change24hPct ?? 0,
     },
-    {
+    quantSmallCap && {
       id: "mf-120828",
-      label: "📊 QUANT SMALL CAP",
-      val: `₹${quantSmallCap?.navInr.toFixed(2)}`,
-      change: quantSmallCap?.change24hPct ?? 1.15,
-      isPositive: true,
+      label: "Quant Small Cap",
+      val: `₹${quantSmallCap.navInr.toFixed(2)}`,
+      change: quantSmallCap.change24hPct ?? 0,
     },
-    {
+    voo && {
+      id: "stock-VOO",
+      label: "VOO",
+      val: `$${voo.priceUsd.toFixed(2)}`,
+      change: voo.change24hPct ?? 0,
+    },
+    rivn && {
       id: "stock-RIVN",
-      label: "🚗 RIVN",
-      val: `$${rivn?.priceUsd.toFixed(2)} (₹${Math.round(rivn?.priceInr || 0)})`,
-      change: rivn?.change24hPct ?? -4.35,
-      isPositive: (rivn?.change24hPct ?? 0) >= 0,
+      label: "RIVN",
+      val: `$${rivn.priceUsd.toFixed(2)}`,
+      change: rivn.change24hPct ?? 0,
     },
-  ];
+  ].filter((item): item is { id: string; label: string; val: string; change: number } => Boolean(item));
 
-  // Prioritize pinned items first
   const sortedTickerItems = [...allTickerItems].sort((a, b) => {
     const aPinned = pinnedIds.includes(a.id);
     const bPinned = pinnedIds.includes(b.id);
@@ -165,134 +162,51 @@ export const MarketTickerTape: React.FC<MarketTickerTapeProps> = ({
   });
 
   return (
-    <div
-      className="ledger-ticker-tape"
-      style={{
-        background: "#121110",
-        color: "#F5F2EB",
-        border: "1px solid color-mix(in srgb, var(--border-ink, #222222) 28%, transparent)",
-        borderRadius: "10px",
-        padding: "8px 12px",
-        display: "flex",
-        alignItems: "center",
-        gap: "10px",
-        width: "100%",
-        maxWidth: "100%",
-        minWidth: 0,
-        boxSizing: "border-box",
-        overflow: "hidden",
-        position: "relative",
-        transition: "border-color 0.15s ease",
-      }}
-    >
-      {/* Live Pulsating Badge */}
+    <div className="lg-ticker-bar">
       <button
         type="button"
+        className="lg-ticker-trigger"
         onClick={() => {
           playSound.click();
           onOpenOracle();
         }}
-        title="Launch Real-Time Live Market Oracle (Crypto · Metals · Funds)"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "6px",
-          fontFamily: "var(--mono)",
-          fontSize: "10px",
-          fontWeight: 900,
-          background: "#FFE600",
-          color: "#0A0A0A",
-          border: "0",
-          cursor: "pointer",
-          padding: "5px 8px",
-          borderRadius: "3px",
-          whiteSpace: "nowrap",
-          flexShrink: 0,
-          zIndex: 2,
-        }}
+        title="Open Market Quotes & Search (Metals, Crypto, Funds, Equities)"
       >
-        <span
-          style={{
-            display: "inline-block",
-            width: "6px",
-            height: "6px",
-            borderRadius: "50%",
-            background: "#16A34A",
-            boxShadow: "0 0 6px #22C55E",
-          }}
-        />
-        <span className="ticker-oracle-label-full">BULLETIN ORACLE</span>
-        <span className="ticker-oracle-label-short">ORACLE</span>
+        <Coins size={13} aria-hidden="true" />
+        <span className="ticker-oracle-label-full">Market Quotes</span>
+        <span className="ticker-oracle-label-short">Quotes</span>
       </button>
 
-      {/* Marquee Ticker Container */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "24px",
-          overflowX: "auto",
-          scrollbarWidth: "none",
-          msOverflowStyle: "none",
-          whiteSpace: "nowrap",
-          flex: "1 1 0%",
-          minWidth: 0,
-          fontFamily: "var(--mono)",
-          fontSize: "11px",
-        }}
-      >
-        {sortedTickerItems.map((item, idx) => {
+      <div className="lg-ticker-scroll" aria-label="Market quotes strip">
+        {sortedTickerItems.map((item) => {
           const isPinned = pinnedIds.includes(item.id);
+          const isPositive = item.change >= 0;
 
           return (
-            <div key={idx} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              {isPinned && <span style={{ color: "#FFE600", fontSize: "10px" }}>★</span>}
-              <span style={{ fontWeight: 800, color: isPinned ? "#FFE600" : "#E5E5E5" }}>{item.label}:</span>
-              <span style={{ color: "#FFFFFF", fontWeight: 700 }}>{item.val}</span>
-              <span
-                style={{
-                  fontSize: "9.5px",
-                  fontWeight: 900,
-                  color: item.isPositive ? "#4ADE80" : "#F87171",
-                  display: "inline-flex",
-                  alignItems: "center",
-                }}
-              >
-                {item.isPositive ? "+" : ""}
-                {item.change}%
+            <div key={item.id} className={`lg-ticker-item ${isPinned ? "is-pinned" : ""}`}>
+              {isPinned && <Star size={10} className="lg-ticker-star" aria-hidden="true" />}
+              <span className="lg-ticker-name">{item.label}</span>
+              <span className="lg-ticker-val">{item.val}</span>
+              <span className={`lg-ticker-chg ${isPositive ? "is-pos" : "is-neg"}`}>
+                {isPositive ? "+" : ""}
+                {item.change.toFixed(2)}%
               </span>
-              {idx < sortedTickerItems.length - 1 && <span style={{ color: "#333333", marginLeft: "14px" }}>│</span>}
             </div>
           );
         })}
       </div>
 
-      {/* Right Indicator */}
       <button
         type="button"
+        className="lg-ticker-search-btn"
         onClick={() => {
           playSound.click();
           onOpenOracle();
         }}
-        style={{
-          fontFamily: "var(--mono)",
-          fontSize: "9.5px",
-          fontWeight: 800,
-          color: "#FFE600",
-          background: "transparent",
-          border: "0",
-          padding: "4px 2px",
-          cursor: "pointer",
-          display: "flex",
-          alignItems: "center",
-          gap: "4px",
-          whiteSpace: "nowrap",
-          flexShrink: 0,
-          zIndex: 2,
-        }}
       >
-        <span className="ticker-pin-label">SEARCH &amp; PIN </span>
-        <span>↗</span>
+        <Search size={12} aria-hidden="true" />
+        <span className="ticker-pin-label">Search &amp; pin</span>
+        <ArrowUpRight size={12} aria-hidden="true" />
       </button>
     </div>
   );

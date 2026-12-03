@@ -50,13 +50,19 @@ export async function POST(req: NextRequest) {
     });
 
     // Auto-sync into Net Worth Assets table
+    let latestInvestment = created;
+    let syncedAsset = null;
     try {
-      await syncInvestmentWithNetWorthAsset(userId, created);
+      const synced = await syncInvestmentWithNetWorthAsset(userId, created);
+      if (synced) {
+        latestInvestment = synced.investment;
+        syncedAsset = synced.asset;
+      }
     } catch (syncErr) {
       console.warn("[investments/POST] Auto-sync to asset warning:", syncErr);
     }
 
-    return NextResponse.json(created, { status: 201 });
+    return NextResponse.json({ ...latestInvestment, syncedAsset }, { status: 201 });
   } catch (error) {
     if (error instanceof AuthError) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

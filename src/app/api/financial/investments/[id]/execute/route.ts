@@ -26,6 +26,7 @@ export async function POST(req: NextRequest, { params }: RouteParams) {
 
     return NextResponse.json({
       investment: result.investment,
+      syncedAsset: result.syncedAsset,
       addedAmount: result.addedAmount,
       newTotal: result.newTotal,
       message: `Successfully executed SIP (+${result.addedAmount}). New valuation: ${result.newTotal}`,

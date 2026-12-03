@@ -1,12 +1,37 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  FinancialAssetRow,
-  AssetCategory,
   ASSET_CATEGORIES,
+  AssetCategory,
+  FinancialAssetRow,
 } from "@/lib/ledger/types";
+import {
+  cleanNotesText,
+  getAssetCurrency,
+  getCurrencySymbol,
+} from "@/lib/ledger/formatters";
 import { playSound } from "@/lib/sound";
+import { AlertCircle, X } from "lucide-react";
+import { useModalDialog } from "./useModalDialog";
+
+const CURRENCY_OPTIONS = [
+  { code: "USD", label: "$ USD" },
+  { code: "INR", label: "₹ INR" },
+  { code: "EUR", label: "€ EUR" },
+  { code: "GBP", label: "£ GBP" },
+  { code: "CAD", label: "CA$ CAD" },
+  { code: "AUD", label: "A$ AUD" },
+  { code: "SGD", label: "S$ SGD" },
+  { code: "JPY", label: "¥ JPY" },
+];
+
+export interface AssetPrefill {
+  name?: string;
+  value?: number;
+  currency?: string;
+  category?: AssetCategory;
+}
 
 interface AddAssetModalProps {
   isOpen: boolean;
@@ -14,6 +39,7 @@ interface AddAssetModalProps {
   onCreated: (asset: FinancialAssetRow) => void;
   onUpdated?: (asset: FinancialAssetRow) => void;
   assetToEdit?: FinancialAssetRow | null;
+  prefill?: AssetPrefill | null;
 }
 
 export const AddAssetModal: React.FC<AddAssetModalProps> = ({
@@ -22,10 +48,13 @@ export const AddAssetModal: React.FC<AddAssetModalProps> = ({
   onCreated,
   onUpdated,
   assetToEdit,
+  prefill,
 }) => {
+  const { titleId } = useModalDialog(isOpen, onClose);
   const [name, setName] = useState("");
   const [category, setCategory] = useState<AssetCategory>("CASH_CHECKING");
   const [value, setValue] = useState("");
+  const [currency, setCurrency] = useState("USD");
   const [institution, setInstitution] = useState("");
   const [expectedYield, setExpectedYield] = useState("");
   const [notes, setNotes] = useState("");
@@ -39,28 +68,33 @@ export const AddAssetModal: React.FC<AddAssetModalProps> = ({
       if (assetToEdit) {
         setName(assetToEdit.name || "");
         setCategory((assetToEdit.category as AssetCategory) || "CASH_CHECKING");
-        setValue(assetToEdit.value ? assetToEdit.value.toString() : "");
+        setValue(assetToEdit.value != null ? String(assetToEdit.value) : "");
+        setCurrency(getAssetCurrency(assetToEdit, "USD"));
         setInstitution(assetToEdit.institution || "");
-        setExpectedYield(assetToEdit.expectedYield ? assetToEdit.expectedYield.toString() : "");
-        setNotes(assetToEdit.notes || "");
+        setExpectedYield(
+          assetToEdit.expectedYield != null ? String(assetToEdit.expectedYield) : ""
+        );
+        setNotes(cleanNotesText(assetToEdit.notes));
       } else {
-        setName("");
-        setCategory("CASH_CHECKING");
-        setValue("");
+        setName(prefill?.name || "");
+        setCategory(prefill?.category || "CASH_CHECKING");
+        setValue(prefill?.value != null ? String(prefill.value) : "");
+        setCurrency(prefill?.currency || "USD");
         setInstitution("");
         setExpectedYield("");
         setNotes("");
       }
       setError(null);
     }
-  }, [isOpen, assetToEdit]);
+  }, [isOpen, assetToEdit, prefill]);
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !value) {
-      setError("Please provide an Account Name and Value");
+    const numericVal = parseFloat(value);
+    if (!name.trim() || value === "" || Number.isNaN(numericVal) || numericVal < 0) {
+      setError("Provide a valid Account Name and non-negative valuation.");
       return;
     }
 
@@ -68,6 +102,12 @@ export const AddAssetModal: React.FC<AddAssetModalProps> = ({
       setLoading(true);
       setError(null);
       playSound.click();
+
+      const cleanNote = cleanNotesText(notes);
+      const taggedNotes =
+        currency !== "USD"
+          ? `${cleanNote} [currency:${currency}]`.trim()
+          : cleanNote || null;
 
       const url = isEditing
         ? `/api/financial/assets/${assetToEdit.id}`
@@ -80,19 +120,19 @@ export const AddAssetModal: React.FC<AddAssetModalProps> = ({
         body: JSON.stringify({
           name: name.trim(),
           category,
-          value: parseFloat(value) || 0,
+          value: numericVal,
           institution: institution.trim() || null,
-          expectedYield: expectedYield ? parseFloat(expectedYield) : null,
-          notes: notes.trim() || null,
+          expectedYield: expectedYield !== "" ? parseFloat(expectedYield) : null,
+          notes: taggedNotes,
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json();
         throw new Error(data.error || "Failed to save asset");
       }
 
-      const savedAsset: FinancialAssetRow = await res.json();
+      const savedAsset: FinancialAssetRow = data.asset || data;
       playSound.fileIt();
 
       if (isEditing && onUpdated) {
@@ -101,119 +141,164 @@ export const AddAssetModal: React.FC<AddAssetModalProps> = ({
         onCreated(savedAsset);
       }
       onClose();
-    } catch (err: any) {
-      setError(err.message || "Failed to save asset");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save asset");
     } finally {
       setLoading(false);
     }
   };
 
+  const currSym = getCurrencySymbol(currency);
+
   return (
     <div className="ledger-modal-overlay" onClick={onClose}>
-      <div className="ledger-modal-box" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="ledger-modal-box"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="ledger-modal-header">
-          <h2>{isEditing ? "✎ EDIT ASSET / HOLDING" : "+ ADD ASSET / HOLDING"}</h2>
-          <button type="button" className="btn-ledger" onClick={onClose} style={{ padding: "4px 8px" }}>
-            ✕
+          <h2 id={titleId} className="ledger-modal-title">
+            {isEditing ? "Edit Asset Account" : "Add Asset / Holding"}
+          </h2>
+          <button
+            type="button"
+            className="ledger-modal-close-btn"
+            onClick={onClose}
+            aria-label="Close modal"
+          >
+            <X size={16} strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
 
-        {error && (
-          <div
-            style={{
-              background: "#FEE2E2",
-              color: "#DC2626",
-              padding: "8px 12px",
-              fontFamily: "var(--mono)",
-              fontSize: "11px",
-              fontWeight: 700,
-              marginBottom: "14px",
-              border: "1px solid #DC2626",
-            }}
-          >
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="ledger-form">
-          <div className="ledger-field">
-            <label>Asset / Account Name *</label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Marcus HYSA, Vanguard VOO Brokerage, Fidelity 401(k)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "10px" }}>
-            <div className="ledger-field">
-              <label>Asset Category</label>
-              <select value={category} onChange={(e) => setCategory(e.target.value as AssetCategory)}>
-                {ASSET_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c.replace("_", " ")}
-                  </option>
-                ))}
-              </select>
+        <div className="ledger-modal-body">
+          {error && (
+            <div className="lg-inline-banner lg-inline-banner-error" role="alert">
+              <AlertCircle size={15} strokeWidth={2} aria-hidden="true" />
+              <span>{error}</span>
             </div>
-            <div className="ledger-field">
-              <label>Current Total Value ($) *</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                placeholder="15000.00"
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-              />
-            </div>
-          </div>
+          )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: "10px" }}>
+          <form onSubmit={handleSubmit} className="ledger-form">
+            <div className="ledger-form-row ledger-form-row-2">
+              <div className="ledger-field">
+                <label htmlFor="asset-name">Account or Holding Name</label>
+                <input
+                  id="asset-name"
+                  type="text"
+                  placeholder="e.g. Wealthfront HYSA, Vanguard Brokerage"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="ledger-field">
+                <label htmlFor="asset-category">Asset Class</label>
+                <select
+                  id="asset-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as AssetCategory)}
+                >
+                  {ASSET_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat.replace(/_/g, " ")}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="ledger-form-row ledger-form-row-3">
+              <div className="ledger-field">
+                <label htmlFor="asset-value">Current Balance ({currSym})</label>
+                <input
+                  id="asset-value"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="10000.00"
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                  className="tabular-nums"
+                  required
+                />
+              </div>
+
+              <div className="ledger-field">
+                <label htmlFor="asset-currency">Currency</label>
+                <select
+                  id="asset-currency"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value)}
+                >
+                  {CURRENCY_OPTIONS.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="ledger-field">
+                <label htmlFor="asset-yield">Expected APY / Yield (%)</label>
+                <input
+                  id="asset-yield"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  placeholder="e.g. 4.50"
+                  value={expectedYield}
+                  onChange={(e) => setExpectedYield(e.target.value)}
+                  className="tabular-nums"
+                />
+              </div>
+            </div>
+
             <div className="ledger-field">
-              <label>Institution / Broker</label>
+              <label htmlFor="asset-institution">Institution / Platform (Optional)</label>
               <input
+                id="asset-institution"
                 type="text"
-                placeholder="e.g. Fidelity, Vanguard, Schwab, Chase"
+                placeholder="e.g. Fidelity, HDFC, Vanguard, Ledger"
                 value={institution}
                 onChange={(e) => setInstitution(e.target.value)}
               />
             </div>
+
             <div className="ledger-field">
-              <label>Expected APY / Yield (%)</label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="4.50"
-                value={expectedYield}
-                onChange={(e) => setExpectedYield(e.target.value)}
+              <label htmlFor="asset-notes">Notes (Optional)</label>
+              <textarea
+                id="asset-notes"
+                rows={2}
+                placeholder="Custody details, liquidity lock-in, or target allocation notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
               />
             </div>
-          </div>
 
-          <div className="ledger-field">
-            <label>Notes / Asset Details</label>
-            <textarea
-              rows={2}
-              placeholder="e.g. 6-month liquid emergency buffer"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-
-          <div className="ledger-modal-footer">
-            <button type="button" className="btn-ledger" onClick={onClose}>
-              CANCEL
-            </button>
-            <button type="submit" disabled={loading} className="btn-ledger btn-ledger-primary">
-              {loading ? "SAVING..." : isEditing ? "UPDATE ASSET" : "REGISTER ASSET"}
-            </button>
-          </div>
-        </form>
+            <div className="ledger-modal-footer">
+              <button
+                type="button"
+                className="btn-ledger btn-ledger-secondary"
+                onClick={onClose}
+                disabled={loading}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-ledger btn-ledger-primary"
+                disabled={loading}
+              >
+                {loading ? "Saving…" : isEditing ? "Save Changes" : "Add Asset"}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );

@@ -12,113 +12,62 @@ interface NetWorthCompositionChartProps {
 
 export const NetWorthCompositionChart: React.FC<NetWorthCompositionChartProps> = ({
   netWorth,
-  assets,
-  currency = "INR",
+  currency = "USD",
 }) => {
   const [hoveredSegment, setHoveredSegment] = useState<string | null>(null);
 
   const {
     totalAssets,
     totalLiabilities,
-    netWorth: netValue,
     totalLiquidCash,
     totalInvestments,
     totalRetirement,
     totalRealEstate,
     totalCrypto,
+    totalOtherAssets,
   } = netWorth;
 
   if (totalAssets === 0 && totalLiabilities === 0) return null;
 
   const categories = [
-    { label: "Liquid Cash & HYSA", value: totalLiquidCash, color: "#00F0FF", icon: "💳" },
-    { label: "Brokerage & Equities", value: totalInvestments, color: "#FFE600", icon: "📊" },
-    { label: "401(k) & Retirement", value: totalRetirement, color: "#C084FC", icon: "🏛️" },
-    { label: "Real Estate & Property", value: totalRealEstate, color: "#34D399", icon: "🏡" },
-    { label: "Crypto Assets", value: totalCrypto, color: "#FF2E93", icon: "🪙" },
+    { label: "Liquid Cash & HYSA", shortLabel: "Liquid", value: totalLiquidCash, color: "var(--cyan)" },
+    { label: "Brokerage & Equities", shortLabel: "Equities", value: totalInvestments, color: "var(--yel)" },
+    { label: "Retirement", shortLabel: "Retirement", value: totalRetirement, color: "var(--violet)" },
+    { label: "Real Estate", shortLabel: "Real Estate", value: totalRealEstate, color: "var(--mint)" },
+    { label: "Crypto Assets", shortLabel: "Crypto", value: totalCrypto, color: "var(--pink)" },
+    { label: "Other Holdings", shortLabel: "Other", value: totalOtherAssets, color: "var(--orange)" },
   ].filter((c) => c.value > 0);
 
   const debtToAssetRatio = totalAssets > 0 ? (totalLiabilities / totalAssets) * 100 : 0;
   const liquidRatio = totalAssets > 0 ? (totalLiquidCash / totalAssets) * 100 : 0;
 
   return (
-    <div className="flight-deck-panel">
-      {/* ── Terminal Flight Rail ── */}
-      <div className="flight-deck-rail">
-        <div className="flight-deck-rail-left">
-          <span className="deck-dot dot-red" />
-          <span className="deck-dot dot-yellow" />
-          <span className="deck-dot dot-green" />
-          <span className="flight-deck-rail-title">// ASSET_ALLOCATION_MATRIX</span>
-        </div>
-        <div className="flight-deck-rail-right">
-          <span
-            className="kpi-status-chip"
-            style={{
-              background: debtToAssetRatio > 50 ? "#FEE2E2" : "#DCFCE7",
-              color: debtToAssetRatio > 50 ? "#991B1B" : "#166534",
-              borderColor: debtToAssetRatio > 50 ? "#DC2626" : "#16A34A",
-              fontSize: "9px",
-              padding: "1px 6px",
-            }}
-          >
-            {debtToAssetRatio.toFixed(1)}% DEBT-TO-ASSET
+    <section className="lg-panel lg-chart-panel" aria-label="Asset allocation breakdown">
+      <div className="lg-panel-head">
+        <h3>Asset Allocation &amp; Solvency</h3>
+        <div className="lg-panel-actions">
+          <span className={`lg-pill ${debtToAssetRatio > 50 ? "is-neg" : "is-pos"}`}>
+            {debtToAssetRatio.toFixed(1)}% debt-to-asset
           </span>
-          <span
-            className="kpi-status-chip"
-            style={{
-              background: "#E0F2FE",
-              color: "#0369A1",
-              borderColor: "#0284C7",
-              fontSize: "9px",
-              padding: "1px 6px",
-            }}
-          >
-            {liquidRatio.toFixed(0)}% LIQUID
-          </span>
+          <span className="lg-pill is-info">{liquidRatio.toFixed(0)}% liquid</span>
+          <span className="lg-chart-total-label">{formatCurrency(totalAssets, 0, currency)} gross</span>
         </div>
       </div>
 
-      <div className="flight-deck-content">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: "10px" }}>
-          <div>
-            <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "10px", fontWeight: 900, textTransform: "uppercase", color: "#666666", letterSpacing: "0.06em", marginBottom: "2px" }}>
-              PORTFOLIO DIVERSIFICATION &amp; SOLVENCY
-            </div>
-            <div style={{ fontFamily: "var(--display, sans-serif)", fontSize: "20px", fontWeight: 900, letterSpacing: "-0.02em" }}>
-              Asset Allocation &amp; Balance Sheet Composition
-            </div>
-          </div>
-
-          <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "11px", fontWeight: 800, color: "#166534" }}>
-            NET ASSETS {formatCurrency(totalAssets, 0, currency)}
-          </div>
-        </div>
-
-        {/* ── Segmented Stacked Bar Visual ── */}
-        <div>
-          <div
-            className="meter-level-track"
-            style={{
-              display: "flex",
-              height: "24px",
-              marginBottom: "14px",
-            }}
-          >
+      {categories.length > 0 && (
+        <>
+          <div className="lg-alloc-bar lg-alloc-bar--tall">
             {categories.map((cat) => {
               const pct = totalAssets > 0 ? (cat.value / totalAssets) * 100 : 0;
               const isHovered = hoveredSegment === cat.label;
               return (
                 <div
                   key={cat.label}
+                  className="lg-alloc-seg"
                   style={{
                     width: `${pct}%`,
                     background: cat.color,
-                    borderRight: "1.5px solid #000000",
-                    cursor: "pointer",
-                    transition: "opacity 0.15s ease",
                     opacity: hoveredSegment && !isHovered ? 0.35 : 1,
-                    height: "100%",
                   }}
                   onMouseEnter={() => setHoveredSegment(cat.label)}
                   onMouseLeave={() => setHoveredSegment(null)}
@@ -128,52 +77,31 @@ export const NetWorthCompositionChart: React.FC<NetWorthCompositionChartProps> =
             })}
           </div>
 
-          {/* Legend grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px" }}>
+          <div className="lg-alloc-cards-grid">
             {categories.map((cat) => {
               const pct = totalAssets > 0 ? (cat.value / totalAssets) * 100 : 0;
               const isHovered = hoveredSegment === cat.label;
               return (
                 <div
                   key={cat.label}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: "8px 12px",
-                    border: isHovered ? "2px solid var(--ink, #0A0A0A)" : "1.5px solid var(--ink, #0A0A0A)",
-                    boxShadow: isHovered ? "3.5px 3.5px 0 var(--ink, #0A0A0A)" : "2px 2px 0 var(--ink, #0A0A0A)",
-                    borderRadius: "2px",
-                    background: isHovered ? "#FFFDF7" : "#FFFFFF",
-                    cursor: "pointer",
-                    transition: "all 0.1s ease",
-                  }}
+                  className={`lg-alloc-card ${isHovered ? "is-hovered" : ""}`}
                   onMouseEnter={() => setHoveredSegment(cat.label)}
                   onMouseLeave={() => setHoveredSegment(null)}
                 >
-                  <div style={{ display: "flex", alignItems: "center", gap: "7px", fontFamily: "var(--mono, monospace)", fontSize: "11px" }}>
-                    <div
-                      style={{
-                        width: "12px",
-                        height: "12px",
-                        background: cat.color,
-                        border: "1.5px solid #000000",
-                        borderRadius: "2px",
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span style={{ fontWeight: 800 }}>{cat.label.split(" ")[0]}</span>
+                  <div className="lg-alloc-card__left">
+                    <span className="lg-swatch" style={{ background: cat.color }} aria-hidden="true" />
+                    <span>{cat.shortLabel}</span>
                   </div>
-                  <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "11px" }}>
-                    <b>{formatCurrency(cat.value, 0, currency)}</b>{" "}
-                    <span style={{ color: "#777777", fontSize: "10px", fontWeight: 800 }}>({pct.toFixed(0)}%)</span>
+                  <div className="lg-alloc-card__right">
+                    <b>{formatCurrency(cat.value, 0, currency)}</b>
+                    <span className="lg-inline-meta">{pct.toFixed(0)}%</span>
                   </div>
                 </div>
               );
             })}
           </div>
-        </div>
-      </div>
-    </div>
+        </>
+      )}
+    </section>
   );
 };

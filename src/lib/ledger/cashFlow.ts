@@ -74,7 +74,7 @@ export function calculateCashFlow(
   }
 
   // 2. Fixed Outflows & Wealth Building Inflow/Outflows
-  const subscriptionMetrics = calculateSubscriptionMetrics(subscriptions);
+  const subscriptionMetrics = calculateSubscriptionMetrics(subscriptions, effectiveInrRate);
   const monthlySubscriptions = subscriptionMetrics.monthlyTotal;
 
   const investmentMetrics = calculateInvestmentMetrics(investments, effectiveInrRate);

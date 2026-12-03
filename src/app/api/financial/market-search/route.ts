@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getLiveFxSnapshot } from "@/lib/ledger/fx";
+import { requireUserId, AuthError } from "@/lib/session";
+import { getLiveFxSnapshot, convertToUsd, convertFromUsd } from "@/lib/ledger/fx";
 import { LiveFundQuote, LiveStockQuote, LiveCryptoQuote, LiveMarketSearchResults } from "@/lib/ledger/marketTypes";
 
 export async function GET(req: NextRequest) {
+  try {
+    await requireUserId(req);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q")?.trim();
 
@@ -50,18 +60,21 @@ export async function GET(req: NextRequest) {
             const chartData = await chartRes.json();
             const meta = chartData.chart?.result?.[0]?.meta;
             if (meta) {
-              const priceUsd = meta.regularMarketPrice ?? meta.chartPreviousClose ?? 0;
+              const rawPrice = meta.regularMarketPrice ?? meta.chartPreviousClose ?? 0;
+              const quoteCurrency = (meta.currency || "USD").toUpperCase();
+              const priceUsd = quoteCurrency === "USD" ? rawPrice : convertToUsd(rawPrice, quoteCurrency, inrRate);
+              const priceInr = quoteCurrency === "INR" ? rawPrice : convertFromUsd(priceUsd, "INR", inrRate);
               stocks.push({
                 symbol: item.symbol,
                 name: meta.longName || meta.shortName || item.shortname || item.longname || item.symbol,
                 priceUsd: Math.round(priceUsd * 100) / 100,
-                priceInr: Math.round(priceUsd * inrRate * 100) / 100,
+                priceInr: Math.round(priceInr * 100) / 100,
                 change24hPct: Math.round((meta.regularMarketChangePercent || 0) * 100) / 100,
                 fiftyTwoWeekHigh: meta.fiftyTwoWeekHigh || 0,
                 fiftyTwoWeekLow: meta.fiftyTwoWeekLow || 0,
                 dayHigh: meta.regularMarketDayHigh || priceUsd,
                 dayLow: meta.regularMarketDayLow || priceUsd,
-                currency: meta.currency || "USD",
+                currency: quoteCurrency,
               });
             }
           }

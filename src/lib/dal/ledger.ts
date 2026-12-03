@@ -173,6 +173,46 @@ export async function deleteDebtPayment(userId: string, id: string): Promise<boo
   return res.length > 0;
 }
 
+export async function deleteDebtPaymentAndRestoreBalance(
+  userId: string,
+  id: string
+): Promise<{
+  deleted: boolean;
+  payment: FinancialDebtPaymentRow | null;
+  updatedDebt: FinancialDebtRow | null;
+}> {
+  const [deletedRow] = await db
+    .delete(financialDebtPayments)
+    .where(
+      and(
+        eq(financialDebtPayments.id, id),
+        eq(financialDebtPayments.userId, userId)
+      )
+    )
+    .returning();
+
+  if (!deletedRow) {
+    return { deleted: false, payment: null, updatedDebt: null };
+  }
+
+  const debt = await getDebtById(userId, deletedRow.debtId);
+  if (!debt) {
+    return { deleted: true, payment: deletedRow, updatedDebt: null };
+  }
+
+  const restoredDelta =
+    deletedRow.principalPortion > 0 || deletedRow.interestPortion > 0
+      ? deletedRow.principalPortion
+      : deletedRow.amount;
+  const restoredBalance = Math.round((debt.balance + restoredDelta) * 100) / 100;
+  const updatedDebt = await updateDebt(userId, debt.id, {
+    balance: restoredBalance,
+    isPaidOff: restoredBalance <= 0,
+  });
+
+  return { deleted: true, payment: deletedRow, updatedDebt };
+}
+
 // ─── ASSETS ──────────────────────────────────────────────────────────────────
 
 export async function getUserAssets(userId: string): Promise<FinancialAssetRow[]> {
@@ -420,7 +460,7 @@ export async function getFinancialOverview(
   userId: string,
   extraMonthlyPayment: number = 0
 ): Promise<FinancialOverviewPayload> {
-  const [subscriptions, debts, assets, incomes, investmentsResult, dailyExpensesResult, debtPaymentsResult, latestAudit, fxSnapshot] =
+  const [subscriptions, debts, initialAssets, incomes, investmentsResult, dailyExpensesResult, debtPaymentsResult, latestAudit, fxSnapshot] =
     await Promise.all([
       getUserSubscriptions(userId),
       getUserDebts(userId),
@@ -443,14 +483,19 @@ export async function getFinancialOverview(
       getLiveFxSnapshot(),
     ]);
   let investments = investmentsResult;
+  let assets = initialAssets;
   try {
     const { processAutomaticInvestmentAccruals } = await import("@/lib/ledger/investmentAccrual");
     investments = await processAutomaticInvestmentAccruals(userId, investmentsResult);
+    const anyAccrued = investments.some((inv, idx) => inv !== investmentsResult[idx]);
+    if (anyAccrued) {
+      assets = await getUserAssets(userId);
+    }
   } catch (e) {
     console.error("[ledger] Auto accrual error:", e);
   }
 
-  const subscriptionMetrics = calculateSubscriptionMetrics(subscriptions);
+  const subscriptionMetrics = calculateSubscriptionMetrics(subscriptions, fxSnapshot.inrPerUsd);
   const investmentMetrics = calculateInvestmentMetrics(investments, fxSnapshot.inrPerUsd);
   const { cashFlow, netWorth } = calculateCashFlow(
     incomes,

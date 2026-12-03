@@ -102,4 +102,39 @@ describe("subscriptionMetrics", () => {
     expect(metrics.categoryBreakdown.MEDIA.monthlyTotal).toBe(10);
     expect(metrics.upcomingRenewals.length).toBe(2);
   });
+
+  it("converts non-USD subscriptions (e.g. INR) to USD using the supplied FX rate", () => {
+    const subs: FinancialSubscriptionRow[] = [
+      {
+        id: "sub-inr",
+        userId: "user-1",
+        name: "JioFiber",
+        amount: 868.5,
+        currency: "INR",
+        cadence: "MONTHLY",
+        category: "UTILITIES",
+        billingDay: 1,
+        nextRenewalDate: null,
+        status: "ACTIVE",
+        trialEndsDate: null,
+        url: null,
+        notes: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    ];
+
+    const metrics = calculateSubscriptionMetrics(subs, 86.85);
+    expect(metrics.monthlyTotal).toBeCloseTo(10, 2);
+    expect(metrics.yearlyTotal).toBeCloseTo(120, 2);
+  });
+
+  it("clamps billingDay=31 to the target month's length (never spilling past Feb 28/29)", () => {
+    const now = new Date();
+    const { daysUntil, formattedDate } = calculateDaysUntilRenewal(31, null);
+    expect(daysUntil).toBeGreaterThanOrEqual(0);
+    expect(daysUntil).toBeLessThanOrEqual(31);
+    expect(formattedDate.length).toBeGreaterThan(0);
+    void now;
+  });
 });

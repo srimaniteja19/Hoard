@@ -3,7 +3,9 @@
 import React, { useState, useMemo } from "react";
 import { FinancialSubscriptionRow, SubscriptionCategory, CATEGORY_THEMES } from "@/lib/ledger/types";
 import { normalizeCadenceToMonthly } from "@/lib/ledger/subscriptionMetrics";
-import { formatCurrency, getCurrencySymbol } from "@/lib/ledger/formatters";
+import { formatCurrency } from "@/lib/ledger/formatters";
+import { convertToUsd } from "@/lib/ledger/fx";
+import { getCategoryToneVar } from "../ledgerIcons";
 
 interface SubscriptionBreakdownChartProps {
   subscriptions: FinancialSubscriptionRow[];
@@ -14,7 +16,7 @@ interface SubscriptionBreakdownChartProps {
 export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProps> = ({
   subscriptions,
   onSelectCategory,
-  currency = "INR",
+  currency = "USD",
 }) => {
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null);
 
@@ -23,9 +25,18 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
     [subscriptions]
   );
 
+  const subMonthlyInBase = (s: FinancialSubscriptionRow) => {
+    const raw = normalizeCadenceToMonthly(s.amount, s.cadence as any);
+    if (currency === "USD" && (s.currency || "USD").toUpperCase() !== "USD") {
+      return convertToUsd(raw, s.currency);
+    }
+    return raw;
+  };
+
   const totalMonthlyBurn = useMemo(
-    () => activeSubs.reduce((sum, s) => sum + normalizeCadenceToMonthly(s.amount, s.cadence as any), 0),
-    [activeSubs]
+    () => activeSubs.reduce((sum, s) => sum + subMonthlyInBase(s), 0),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeSubs, currency]
   );
 
   const categoryStats = useMemo(() => {
@@ -33,7 +44,7 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
     for (const sub of activeSubs) {
       const cat = sub.category || "OTHER";
       if (!map[cat]) map[cat] = { totalMonthly: 0, count: 0 };
-      map[cat].totalMonthly += normalizeCadenceToMonthly(sub.amount, sub.cadence as any);
+      map[cat].totalMonthly += subMonthlyInBase(sub);
       map[cat].count += 1;
     }
 
@@ -48,23 +59,24 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
           count: data.count,
           pct,
           theme,
+          tone: getCategoryToneVar(category),
         };
       })
       .sort((a, b) => b.totalMonthly - a.totalMonthly);
-  }, [activeSubs, totalMonthlyBurn]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSubs, totalMonthlyBurn, currency]);
 
   if (activeSubs.length === 0 || totalMonthlyBurn === 0) return null;
 
-  // Donut geometry
   const size = 200;
   const center = size / 2;
   const radius = 80;
-  const innerRadius = 55;
+  const innerRadius = 56;
 
-  let currentAngle = -Math.PI / 2; // start at top
+  let currentAngle = -Math.PI / 2;
 
   const slices = categoryStats.map((item) => {
-    const sliceAngle = (item.pct / 100) * (2 * Math.PI);
+    const sliceAngle = Math.min(2 * Math.PI - 0.001, (item.pct / 100) * (2 * Math.PI));
     const startAngle = currentAngle;
     const endAngle = currentAngle + sliceAngle;
     currentAngle = endAngle;
@@ -98,193 +110,91 @@ export const SubscriptionBreakdownChart: React.FC<SubscriptionBreakdownChartProp
   const activeItem = hoveredCategory ? categoryStats.find((c) => c.category === hoveredCategory) : null;
 
   return (
-    <div className="flight-deck-panel">
-      {/* ── Terminal Flight Rail ── */}
-      <div className="flight-deck-rail">
-        <div className="flight-deck-rail-left">
-          <span className="deck-dot dot-red" />
-          <span className="deck-dot dot-yellow" />
-          <span className="deck-dot dot-green" />
-          <span className="flight-deck-rail-title">// RECURRING_BURN_COMPOSITION</span>
-        </div>
-        <div className="flight-deck-rail-right">
-          <span className="deck-count-pill" style={{ fontSize: "9.5px", padding: "1px 6px" }}>
-            {categoryStats.length} CATEGORIES
+    <section className="lg-panel lg-chart-panel" aria-label="Recurring burn distribution">
+      <div className="lg-panel-head">
+        <h3>Recurring Burn by Category</h3>
+        <div className="lg-panel-actions">
+          <span className="lg-pill">{categoryStats.length} categories</span>
+          <span className="lg-chart-total-label">
+            {formatCurrency(totalMonthlyBurn, 0, currency)}/mo
           </span>
         </div>
       </div>
 
-      <div className="flight-deck-content">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-          <div>
-            <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "10px", fontWeight: 900, textTransform: "uppercase", color: "#666666", letterSpacing: "0.06em", marginBottom: "2px" }}>
-              CATEGORY VELOCITY DISTRIBUTION
-            </div>
-            <div style={{ fontFamily: "var(--display, sans-serif)", fontSize: "20px", fontWeight: 900, letterSpacing: "-0.02em" }}>
-              Recurring Burn Distribution
-            </div>
-          </div>
-
-          <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "11px", fontWeight: 800, color: "#7C4DFF" }}>
-            TOTAL {formatCurrency(totalMonthlyBurn, 0, currency)}/MO
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "24px", alignItems: "center" }}>
-          {/* SVG Donut */}
-          <div style={{ position: "relative", width: `${size}px`, height: `${size}px`, margin: "0 auto" }}>
-            <svg viewBox={`0 0 ${size} ${size}`} style={{ width: "100%", height: "100%", overflow: "visible" }}>
-              {slices.map((slice) => {
-                const isHovered = hoveredCategory === slice.category;
-                return (
-                  <path
-                    key={slice.category}
-                    d={slice.pathData}
-                    fill={slice.theme.headerBg || "#0A0A0A"}
-                    stroke="#0A0A0A"
-                    strokeWidth="2.5"
-                    style={{
-                      cursor: "pointer",
-                      transition: "transform 0.16s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease",
-                      transformOrigin: `${center}px ${center}px`,
-                      transform: isHovered ? "scale(1.06)" : "scale(1)",
-                      opacity: hoveredCategory && !isHovered ? 0.4 : 1,
-                    }}
-                    onMouseEnter={() => setHoveredCategory(slice.category)}
-                    onMouseLeave={() => setHoveredCategory(null)}
-                    onClick={() => onSelectCategory && onSelectCategory(slice.category)}
-                  />
-                );
-              })}
-            </svg>
-
-            {/* Inverted Tactile Center Donut Readout */}
-            <div
-              style={{
-                position: "absolute",
-                inset: 0,
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                pointerEvents: "none",
-              }}
-            >
-              <div
-                style={{
-                  width: "90px",
-                  height: "90px",
-                  borderRadius: "50%",
-                  background: "#0A0A0A",
-                  color: "#FFFFFF",
-                  border: "2.5px solid #000000",
-                  boxShadow: "2px 2px 0 rgba(0, 0, 0, 0.35)",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: "4px",
-                  textAlign: "center",
-                }}
-              >
-                <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "8.5px", fontWeight: 900, color: "#FFE600", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                  {activeItem ? activeItem.theme.label.slice(0, 10) : "BURN"}
-                </div>
-                <div style={{ fontFamily: "var(--display, sans-serif)", fontSize: "17px", fontWeight: 900, color: "#FFFFFF", lineHeight: 1.1 }}>
-                  {formatCurrency(activeItem ? activeItem.totalMonthly : totalMonthlyBurn, 0, currency)}
-                </div>
-                <div style={{ fontFamily: "var(--mono, monospace)", fontSize: "9px", fontWeight: 900, color: "#00FF66" }}>
-                  {activeItem ? `${activeItem.pct.toFixed(0)}%` : "/ MO"}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Category Breakdown Progress Bars & Legend */}
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-            {categoryStats.map((item) => {
-              const isHovered = hoveredCategory === item.category;
+      <div className="lg-donut-layout">
+        <div className="lg-donut-wrap" style={{ width: `${size}px`, height: `${size}px` }}>
+          <svg viewBox={`0 0 ${size} ${size}`} className="lg-donut-svg" role="img" aria-label="Subscription breakdown chart">
+            {slices.map((slice) => {
+              const isHovered = hoveredCategory === slice.category;
               return (
-                <div
-                  key={item.category}
+                <path
+                  key={slice.category}
+                  d={slice.pathData}
+                  fill={slice.tone}
+                  stroke="var(--card)"
+                  strokeWidth="2.5"
                   style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "4px",
-                    padding: "6px 8px",
-                    borderRadius: "2px",
-                    border: isHovered ? "1.5px solid var(--ink, #0A0A0A)" : "1.5px solid transparent",
-                    background: isHovered ? "#FFFDF7" : "transparent",
-                    boxShadow: isHovered ? "2px 2px 0 var(--ink, #0A0A0A)" : "none",
                     cursor: "pointer",
-                    transition: "all 0.12s ease",
+                    transition: "transform 0.16s ease, opacity 0.15s ease",
+                    transformOrigin: `${center}px ${center}px`,
+                    transform: isHovered ? "scale(1.04)" : "scale(1)",
+                    opacity: hoveredCategory && !isHovered ? 0.35 : 1,
                   }}
-                  onMouseEnter={() => setHoveredCategory(item.category)}
+                  onMouseEnter={() => setHoveredCategory(slice.category)}
                   onMouseLeave={() => setHoveredCategory(null)}
-                  onClick={() => onSelectCategory && onSelectCategory(item.category)}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontFamily: "var(--mono, monospace)", fontSize: "11px" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                      <div
-                        style={{
-                          width: "12px",
-                          height: "12px",
-                          background: item.theme.headerBg,
-                          border: "1.5px solid #000000",
-                          boxShadow: "1px 1px 0 #000000",
-                          borderRadius: "2px",
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span style={{ fontWeight: 900 }}>{item.theme.label}</span>
-                      <span style={{ color: "#777777", fontSize: "9.5px", fontWeight: 800 }}>({item.count})</span>
-                    </div>
-                    <div style={{ display: "flex", gap: "8px", alignItems: "baseline" }}>
-                      <span style={{ fontWeight: 900 }}>
-                        {formatCurrency(item.totalMonthly, 2, currency)}/mo
-                      </span>
-                      <span
-                        style={{
-                          fontSize: "9px",
-                          fontWeight: 900,
-                          padding: "1px 5px",
-                          background: "#0A0A0A",
-                          color: "#FFE600",
-                          borderRadius: "2px",
-                        }}
-                      >
-                        {item.pct.toFixed(1)}%
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Tactile Mini Level Meter */}
-                  <div
-                    style={{
-                      width: "100%",
-                      height: "7px",
-                      background: "#F4F4F5",
-                      border: "1.5px solid var(--ink, #0A0A0A)",
-                      boxShadow: "1px 1px 0 var(--ink, #0A0A0A)",
-                      borderRadius: "2px",
-                      overflow: "hidden",
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: `${item.pct}%`,
-                        height: "100%",
-                        background: item.theme.headerBg,
-                        transition: "width 0.2s ease",
-                      }}
-                    />
-                  </div>
-                </div>
+                  onClick={() => onSelectCategory && onSelectCategory(slice.category)}
+                />
               );
             })}
+          </svg>
+
+          <div className="lg-donut-center">
+            <div className="lg-donut-center-label">
+              {activeItem ? activeItem.theme.label.slice(0, 12) : "Monthly"}
+            </div>
+            <div className="lg-donut-center-val">
+              {formatCurrency(activeItem ? activeItem.totalMonthly : totalMonthlyBurn, 0, currency)}
+            </div>
+            <div className="lg-donut-center-sub">
+              {activeItem ? `${activeItem.pct.toFixed(0)}%` : "total"}
+            </div>
           </div>
         </div>
+
+        <div className="lg-chart-legend-list">
+          {categoryStats.map((item) => {
+            const isHovered = hoveredCategory === item.category;
+            return (
+              <button
+                key={item.category}
+                type="button"
+                className={`lg-chart-legend-row ${isHovered ? "is-hovered" : ""}`}
+                onMouseEnter={() => setHoveredCategory(item.category)}
+                onMouseLeave={() => setHoveredCategory(null)}
+                onClick={() => onSelectCategory && onSelectCategory(item.category)}
+              >
+                <div className="lg-chart-legend-row__top">
+                  <span className="lg-chart-legend-row__name">
+                    <span className="lg-swatch" style={{ background: item.tone }} aria-hidden="true" />
+                    <span>{item.theme.label}</span>
+                    <span className="lg-inline-meta">({item.count})</span>
+                  </span>
+                  <span className="lg-chart-legend-row__val">
+                    <b>{formatCurrency(item.totalMonthly, 2, currency)}</b>/mo
+                    <span className="lg-pill">{item.pct.toFixed(1)}%</span>
+                  </span>
+                </div>
+                <div className="lg-meter-track">
+                  <div
+                    className="lg-meter-fill"
+                    style={{ width: `${item.pct}%`, background: item.tone }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </section>
   );
 };
