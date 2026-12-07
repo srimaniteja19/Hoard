@@ -12,8 +12,6 @@ import {
   notebookModules,
   notebookPages,
   scraps,
-  studioIdeas,
-  studioPieces,
   tilEntries,
   todos,
 } from "@/db/schema";
@@ -149,7 +147,7 @@ async function fetchOutputStats(
   userId: string,
   rangeCutoffDay: string | null
 ): Promise<StatsOutputInput> {
-  const [todoRows, pieceRows, ideaRows, scrapRows] = await Promise.all([
+  const [todoRows, scrapRows] = await Promise.all([
     db
       .select({
         state: todos.state,
@@ -158,14 +156,6 @@ async function fetchOutputStats(
       })
       .from(todos)
       .where(eq(todos.userId, userId)),
-    db
-      .select({ status: studioPieces.status })
-      .from(studioPieces)
-      .where(eq(studioPieces.userId, userId)),
-    db
-      .select({ status: studioIdeas.status })
-      .from(studioIdeas)
-      .where(eq(studioIdeas.userId, userId)),
     db
       .select({ isBuried: scraps.isBuried })
       .from(scraps)
@@ -189,27 +179,12 @@ async function fetchOutputStats(
     }
   }
 
-  let studioInFlight = 0;
-  let studioReady = 0;
-  let studioPosted = 0;
-  for (const p of pieceRows) {
-    if (p.status === "ready") studioReady++;
-    else if (p.status === "posted") studioPosted++;
-    else studioInFlight++;
-  }
-
-  const studioIdeasOpen = ideaRows.filter((i) => i.status === "new").length;
   const scratchOpen = scrapRows.filter((s) => !s.isBuried).length;
 
   return {
     todosDoneInRange,
     todosOpen,
     focusMinutesInRange,
-    studioTotalPieces: pieceRows.length,
-    studioInFlight,
-    studioReady,
-    studioPosted,
-    studioIdeasOpen,
     scratchOpen,
     scratchTotal: scrapRows.length,
   };

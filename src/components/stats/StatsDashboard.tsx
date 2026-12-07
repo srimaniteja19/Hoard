@@ -110,7 +110,7 @@ export function StatsDashboard({ initialData }: { initialData: StatsOverview }) 
     data.notebooks.courses === 0 &&
     data.reading.booksTotal === 0 &&
     data.output.todosDoneInRange + data.output.todosOpen === 0 &&
-    data.output.studioTotalPieces === 0;
+    data.output.scratchTotal === 0;
 
   // Weekly SVG Flow Geometry
   const flowWeeks = data.weeklyFlow;
@@ -672,8 +672,8 @@ export function StatsDashboard({ initialData }: { initialData: StatsOverview }) 
                   <CheckSquare size={16} aria-hidden="true" />
                   Execution &amp; output
                 </h3>
-                <Link href="/studio" className="stats-link-subtle">
-                  Studio <ArrowUpRight size={13} aria-hidden="true" />
+                <Link href="/todos" className="stats-link-subtle">
+                  Todos <ArrowUpRight size={13} aria-hidden="true" />
                 </Link>
               </div>
 
@@ -692,19 +692,15 @@ export function StatsDashboard({ initialData }: { initialData: StatsOverview }) 
                   <span className="stats-kv-val">{fmtHours(data.output.focusMinutesInRange)}</span>
                 </div>
                 <div className="stats-kv-row">
-                  <span className="stats-kv-label">Studio pipeline</span>
-                  <span className="stats-kv-val">
-                    {fmtNum(data.output.studioInFlight)} active · {fmtNum(data.output.studioPosted)}{" "}
-                    posted
-                  </span>
-                </div>
-                <div className="stats-kv-row">
                   <span className="stats-kv-label">
                     <PenTool size={12} aria-hidden="true" />
-                    Open scraps · studio ideas
+                    Open scraps
                   </span>
                   <span className="stats-kv-val">
-                    {fmtNum(data.output.scratchOpen)} · {fmtNum(data.output.studioIdeasOpen)}
+                    {fmtNum(data.output.scratchOpen)}{" "}
+                    <span style={{ fontWeight: 400, opacity: 0.65 }}>
+                      ({fmtNum(data.output.scratchTotal)} total)
+                    </span>
                   </span>
                 </div>
               </div>

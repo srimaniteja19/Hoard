@@ -151,11 +151,6 @@ export interface StatsOverview {
     todosDoneInRange: number;
     todosOpen: number;
     focusMinutesInRange: number;
-    studioTotalPieces: number;
-    studioInFlight: number;
-    studioReady: number;
-    studioPosted: number;
-    studioIdeasOpen: number;
     scratchOpen: number;
     scratchTotal: number;
   };

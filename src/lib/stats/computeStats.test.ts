@@ -30,11 +30,6 @@ const EMPTY_OUTPUT = {
   todosDoneInRange: 0,
   todosOpen: 0,
   focusMinutesInRange: 0,
-  studioTotalPieces: 0,
-  studioInFlight: 0,
-  studioReady: 0,
-  studioPosted: 0,
-  studioIdeasOpen: 0,
   scratchOpen: 0,
   scratchTotal: 0,
 };
