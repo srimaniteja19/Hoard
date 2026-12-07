@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowUpRight, BookOpen, CheckCircle2, Clock, Plus } from "lucide-react";
+import { ArrowRight, Minus, Plus } from "lucide-react";
 import { BookRow } from "@/db/schema";
 import { CoverViewMode, PosterSeries } from "@/lib/marginalia/types";
 import { BookCoverFrame } from "./BookCoverFrame";
@@ -14,11 +14,9 @@ interface ShelfGridProps {
   statusFilter: ShelfStatusFilter;
   coverMode: CoverViewMode;
   posterSeries?: PosterSeries;
-  selectedBookId?: string | null;
   alchemizingIds?: Record<string, boolean>;
-  onSelectBook: (book: BookRow) => void;
   onOpenStudio: (book: BookRow) => void;
-  onOpenAddModal: (defaultStatus?: "READING" | "UNSTARTED" | "FINISHED") => void;
+  onStepChapter: (book: BookRow, nextChapter: number) => void;
   onTryResolveCover: (book: BookRow) => void;
   onAlchemizeBook?: (book: BookRow) => void;
 }
@@ -28,11 +26,9 @@ export const ShelfGrid: React.FC<ShelfGridProps> = ({
   statusFilter,
   coverMode,
   posterSeries = "daylight",
-  selectedBookId,
   alchemizingIds = {},
-  onSelectBook,
   onOpenStudio,
-  onOpenAddModal,
+  onStepChapter,
   onTryResolveCover,
   onAlchemizeBook,
 }) => {
@@ -48,148 +44,190 @@ export const ShelfGrid: React.FC<ShelfGridProps> = ({
     return Math.min(100, Math.round((current / total) * 100));
   };
 
-  const renderTier = (
-    title: string,
-    tierIcon: React.ReactNode,
-    tierBooks: BookRow[],
-    addStatus: "READING" | "UNSTARTED" | "FINISHED",
-    showAddTile = true
-  ) => {
-    return (
-      <section className="mg-tier">
-        <header className="mg-tier-head">
-          <div className="mg-tier-title-wrap">
-            {tierIcon}
-            <h2 className="mg-tier-title">{title}</h2>
-          </div>
-          <span className="mg-tier-meta tabular-nums">
-            {tierBooks.length} {tierBooks.length === 1 ? "Volume" : "Volumes"}
-          </span>
-        </header>
+  const showActiveStrip =
+    (statusFilter === "ALL" || statusFilter === "READING") && readingBooks.length > 0;
 
-        <div className="mg-specimen-grid">
-          {tierBooks.map((book) => {
-            const pct = getProgressPercent(book);
-            const isSelected = selectedBookId === book.id;
+  const wallBooks =
+    statusFilter === "ALL"
+      ? readingBooks.length > 0
+        ? [...unstartedBooks, ...finishedBooks]
+        : books
+      : statusFilter === "UNSTARTED"
+      ? unstartedBooks
+      : statusFilter === "FINISHED"
+      ? finishedBooks
+      : [];
 
-            return (
-              <article
-                key={book.id}
-                className={`mg-book-cell ${isSelected ? "is-selected" : ""}`}
-                tabIndex={0}
-                onClick={() => {
-                  playSound.click();
-                  onSelectBook(book);
-                }}
-                onDoubleClick={() => {
-                  playSound.click();
-                  onOpenStudio(book);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onSelectBook(book);
-                  }
-                }}
-                aria-current={isSelected ? "true" : undefined}
-              >
-                <div className="mg-book-cell-top">
-                  <BookCoverFrame
-                    book={book}
-                    viewMode={coverMode}
-                    posterSeries={posterSeries}
-                    isAlchemizing={Boolean(alchemizingIds[book.id])}
-                    onTryResolve={onTryResolveCover}
-                    onAlchemize={onAlchemizeBook}
-                  />
-                </div>
-
-                <div className="mg-book-meta">
-                  <div className="mg-book-title-row">
-                    <div className="mg-book-title">{book.title}</div>
-                    <button
-                      type="button"
-                      className="mg-book-open-chip"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playSound.click();
-                        onOpenStudio(book);
-                      }}
-                      title={`Open ${book.title} Studio`}
-                      aria-label={`Open full studio for ${book.title}`}
-                    >
-                      <ArrowUpRight size={13} strokeWidth={2.2} />
-                    </button>
-                  </div>
-                  <div className="mg-book-author">{book.author}</div>
-
-                  <div className="mg-book-foot">
-                    <div className="mg-book-stats tabular-nums">
-                      <span>
-                        Ch {book.currentChapter || 1}/{book.totalChapters || 1} · {book.format}
-                      </span>
-                      <span>{pct}%</span>
-                    </div>
-                    <div className="mg-book-progress-track" aria-hidden="true">
-                      <div
-                        className="mg-book-progress-fill"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-
-          {showAddTile && (
-            <button
-              type="button"
-              className="mg-book-cell mg-book-cell--new"
-              onClick={() => {
-                playSound.click();
-                onOpenAddModal(addStatus);
-              }}
-            >
-              <div className="mg-book-new-box">
-                <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
-                <span>Bind {addStatus === "READING" ? "Active" : addStatus === "UNSTARTED" ? "Queued" : "Archived"}</span>
-              </div>
-            </button>
-          )}
-        </div>
-      </section>
-    );
-  };
+  const wallHeading =
+    statusFilter === "ALL"
+      ? readingBooks.length > 0
+        ? "Library Archive & Queue"
+        : "All Volumes"
+      : statusFilter === "UNSTARTED"
+      ? "Queue & Up Next"
+      : "Finished & Archived";
 
   return (
     <div>
-      {(statusFilter === "ALL" || statusFilter === "READING") &&
-        renderTier(
-          "Currently Reading",
-          <BookOpen size={16} strokeWidth={2.2} aria-hidden="true" />,
-          readingBooks,
-          "READING",
-          true
-        )}
+      {/* 1. Slim Horizontal Active Strip (Currently Reading only) */}
+      {showActiveStrip && (
+        <section className="mg-active-section" aria-label="Currently reading">
+          <div className="mg-section-head">
+            <h2 className="mg-section-title">On Desk · Currently Reading</h2>
+            <span className="mg-section-meta tabular-nums">
+              {readingBooks.length} active
+            </span>
+          </div>
 
-      {(statusFilter === "ALL" || statusFilter === "UNSTARTED") &&
-        renderTier(
-          "Queue & Up Next",
-          <Clock size={16} strokeWidth={2.2} aria-hidden="true" />,
-          unstartedBooks,
-          "UNSTARTED",
-          true
-        )}
+          <div className="mg-active-grid">
+            {readingBooks.map((book) => {
+              const totalCh = book.totalChapters || 1;
+              const currentCh = book.currentChapter || 1;
+              const pct = getProgressPercent(book);
 
-      {(statusFilter === "ALL" || statusFilter === "FINISHED") &&
-        renderTier(
-          "Finished & Archived",
-          <CheckCircle2 size={16} strokeWidth={2.2} aria-hidden="true" />,
-          finishedBooks,
-          "FINISHED",
-          true
-        )}
+              return (
+                <article
+                  key={book.id}
+                  className="mg-active-card"
+                  onClick={() => {
+                    playSound.click();
+                    onOpenStudio(book);
+                  }}
+                >
+                  <div className="mg-active-cover">
+                    <BookCoverFrame
+                      book={book}
+                      viewMode={coverMode}
+                      posterSeries={posterSeries}
+                      isAlchemizing={Boolean(alchemizingIds[book.id])}
+                      onTryResolve={onTryResolveCover}
+                      onAlchemize={onAlchemizeBook}
+                    />
+                  </div>
+
+                  <div className="mg-active-body">
+                    <div className="mg-active-top">
+                      <div style={{ minWidth: 0 }}>
+                        <h3 className="mg-active-title">{book.title}</h3>
+                        <div className="mg-active-author">{book.author}</div>
+                      </div>
+                      <span className="mg-active-pct tabular-nums">{pct}%</span>
+                    </div>
+
+                    <div className="mg-bar-track" aria-hidden="true">
+                      <div className="mg-bar-fill" style={{ width: `${pct}%` }} />
+                    </div>
+
+                    <div className="mg-active-foot">
+                      <div className="mg-stepper">
+                        <button
+                          type="button"
+                          className="mg-step-btn"
+                          disabled={currentCh <= 1}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onStepChapter(book, Math.max(1, currentCh - 1));
+                          }}
+                          aria-label={`Previous chapter for ${book.title}`}
+                        >
+                          <Minus size={12} strokeWidth={2.2} />
+                        </button>
+                        <span className="mg-step-label tabular-nums">
+                          Ch {currentCh} / {totalCh}
+                        </span>
+                        <button
+                          type="button"
+                          className="mg-step-btn"
+                          disabled={currentCh >= totalCh}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onStepChapter(book, Math.min(totalCh, currentCh + 1));
+                          }}
+                          aria-label={`Next chapter for ${book.title}`}
+                        >
+                          <Plus size={12} strokeWidth={2.2} />
+                        </button>
+                      </div>
+
+                      <span className="mg-active-notes-link tabular-nums">
+                        {book.notesCount || 0} notes
+                        <ArrowRight size={12} strokeWidth={2} aria-hidden="true" />
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 2. Tight 6-Column Cover Wall */}
+      {wallBooks.length > 0 && (
+        <section
+          className={`mg-wall-section ${!showActiveStrip ? "mg-wall-section--flush" : ""}`}
+          aria-label={wallHeading}
+        >
+          <div className="mg-section-head">
+            <h2 className="mg-section-title">{wallHeading}</h2>
+            <span className="mg-section-meta tabular-nums">
+              {wallBooks.length} {wallBooks.length === 1 ? "book" : "books"}
+            </span>
+          </div>
+
+          <div className="mg-wall-grid">
+            {wallBooks.map((book) => {
+              const pct = getProgressPercent(book);
+              const subLabel =
+                book.status === "FINISHED"
+                  ? "Done"
+                  : book.status === "UNSTARTED"
+                  ? "Queue"
+                  : `Ch ${book.currentChapter || 1}/${book.totalChapters || 1}`;
+
+              return (
+                <article
+                  key={book.id}
+                  className="mg-wall-card"
+                  tabIndex={0}
+                  onClick={() => {
+                    playSound.click();
+                    onOpenStudio(book);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onOpenStudio(book);
+                    }
+                  }}
+                >
+                  <div className="mg-wall-cover-wrap">
+                    <BookCoverFrame
+                      book={book}
+                      viewMode={coverMode}
+                      posterSeries={posterSeries}
+                      isAlchemizing={Boolean(alchemizingIds[book.id])}
+                      onTryResolve={onTryResolveCover}
+                      onAlchemize={onAlchemizeBook}
+                    />
+                  </div>
+
+                  <div className="mg-wall-meta">
+                    <h3 className="mg-wall-title">{book.title}</h3>
+                    <div className="mg-wall-author">{book.author}</div>
+                    <div className="mg-wall-sub tabular-nums">
+                      <div className="mg-bar-track" style={{ flex: 1 }} aria-hidden="true">
+                        <div className="mg-bar-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                      <span>{subLabel}</span>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 };
