@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { requireUserId, AuthError } from "@/lib/session";
-import { getHomeDesk } from "@/lib/home/deskQueries";
+import { getHomeBento } from "@/lib/home/bentoQueries";
 import { getOmniWeeklyGazette } from "@/lib/gazette/omniGazette";
-import { HomeDesk } from "@/components/home/HomeDesk";
+import { HomeBento } from "@/components/home/HomeBento";
 import { AppPage } from "@/components/chrome/AppPage";
+import "@/styles/home.css";
 
 export default async function HomePage() {
   let userId: string;
@@ -14,14 +15,14 @@ export default async function HomePage() {
     throw e;
   }
 
-  const [desk, gazette] = await Promise.all([
-    getHomeDesk(userId),
+  const [bento, gazette] = await Promise.all([
+    getHomeBento(userId),
     getOmniWeeklyGazette(userId),
   ]);
 
   return (
     <AppPage width="full">
-      <HomeDesk desk={desk} gazette={gazette} />
+      <HomeBento initialData={bento} gazette={gazette} />
     </AppPage>
   );
 }
