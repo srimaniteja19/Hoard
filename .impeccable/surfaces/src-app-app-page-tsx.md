@@ -1,15 +1,15 @@
 # Home (`src/app/(app)/page.tsx`)
 
 SEED REFERENCE: seed:ad77d1354992f8c9
-Option Selected: 3 — Calm 4-Tile Bento Workspace (Mint-Infused Editorial Control Plane)
+Option Selected: 3 — Printed-Broadsheet 4-Tile Bento Workspace (Verdigris Mint + Jewel Editorial Plates)
 
 ## Layout & Surface Contract
-- **Centered Canvas:** `.hb-shell` (`max-width: 1180px`, single soft botanical mint radial ambient glow, `1px` hairlines via `--hb-border` and `--hb-mint-border`).
-- **Header Strip (`.hb-head`):** Crisp folio date, single live mint dot status pill (`N open · Nd TIL streak`), and single Gazette modal trigger (`Gazette · Iss. N` using Lucide `Newspaper` icon).
-- **Luminous Slim Omnibar (`.hb-omni`):** Single auto-routing omnibar (`⌘K` shortcut) classifying `/todo`, `$ spend`, `/til`, `/scratch`, `https://`, and cross-app search (`todos` + `books` + lazy `/api/bookmarks`).
-- **Balanced 2×2 Interactive Grid (`.hb-grid`):**
-  1. **Today (`/todos`):** 4-hour Energy Budget proportional bar (`DEEP`, `SHALLOW`, `ERRAND`, `RITUAL`), hairline checkable tasks, overdue badge, ritual pills, inline quick-add task form.
-  2. **Reading & Recall (`/marginalia · /til`):** Up to 2 active books with miniature cover/monogram, progress track, live `−`/`+` chapter stepper (`PATCH /api/books/[id]`), plus Spaced Recall card (`1 · Forgot`, `2 · Fuzzy`, `3 · Got it`).
-  3. **Money Pulse (`/ledger`):** Monthly discretionary spend + safe-to-spend-today mint pill, pacing gradient bar, upcoming subscription renewal strip, last 2 expenses, inline quick-log expense form (`POST /api/financial/expenses`).
-  4. **Scratch & Resume (`/scratch · /library`):** Live scratchpad textarea with `→ Todo` promotion and `Pin` (`POST /api/scratch`), latest 2 pinned scraps, and up to 2 "Pick up where you left off" Library items.
-- **Theme Sync:** Uses `--mint`, `--cyan`, `--violet`, `--yel`, `--lime`, `--pink`, `--card`, `--paper`, `--ink`, and `--border-ink` so all 6 Hoard themes adapt seamlessly.
+- **Centered Broadsheet Shell:** `.hb-shell` (`max-width: 1240px`, `0px` architectural geometry, shared `1px` structural ink rules, zero drop-shadowed rounded SaaS cards).
+- **Editorial Masthead (`.hb-masthead`):** Crisp `var(--display)` folio date + italic `var(--serif)` summary line (`open tasks / rituals · safe spend today · TIL streak`) + crisp bordered `GAZETTE · ISS. N` stamp trigger.
+- **Flush Smart Omnibar (`.hb-omni`):** Sits flush atop the 2×2 grid (`1.5px solid var(--border-ink)`), with route-colored solid intent block (`SEARCH` / `TODO` / `SPEND` / `TIL` / `SCRATCH` / `LINK`), inline command shortcuts (`/todo`, `$`, `/til`, `/scratch`, `⌘K`), and live search dropdown across todos, books, and `/api/bookmarks`.
+- **Unified 2×2 Shared-Hairline Bento Grid (`.hb-grid`):**
+  1. **Today (`--hb-plate-mint`):** 4-hour Energy Budget proportional bar (`DEEP`, `SHALLOW`, `ERRAND`, `RITUAL`), crisp `0px` checkboxes, overdue badge, ritual stamps, and flush `+ Add task…` footer.
+  2. **Reading & Recall (`--hb-plate-cyan` + inverted Espresso-Ink recall anchor):** Up to 2 active books with `0px` spine-creased jacket + image-error fallback, progress bar, `−`/`+` chapter stepper (`PATCH /api/books/[id]`), and high-contrast inverted Spaced Recall anchor (`1 · Forgot`, `2 · Fuzzy`, `3 · Got it`).
+  3. **Money Pulse (`--hb-plate-gold`):** Leads with bold `Safe to spend today` figure (in deep Verdigris Mint ink, switching to Vermilion when over daily pace) paired with monthly spent & pool totals, pacing bar, next subscription renewal line, recent expenses, and flush `Quick log spend` footer.
+  4. **Scratch & Resume (`--hb-plate-iris`):** Unboxed stationery scratchpad with sharp `→ Todo` & `Pin` controls, sanitized recent scrap rows (rendering crisp mini thumbnails for markdown images instead of raw `![image](...)` syntax), and bottom `Pick up where you left off` Library links.
+- **Theme Sync:** All 4 header plates, archival quadrant washes, and inverted recall anchors derive from `--paper`, `--cream`, `--ink`, `--mint`, `--cyan`, `--yel`, `--violet`, `--pink`, and `--border-ink` across all 6 Hoard themes.

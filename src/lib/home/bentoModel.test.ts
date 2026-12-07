@@ -5,6 +5,7 @@ import {
   findNextSubscriptionRenewal,
   formatCurrencyShort,
   parseQuickExpense,
+  parseScrapPreview,
   type HomeBentoTodo,
 } from "./bentoModel";
 
@@ -84,5 +85,20 @@ describe("bentoModel", () => {
   it("formats short currency cleanly", () => {
     expect(formatCurrencyShort(1420, "USD")).toBe("$1,420");
     expect(formatCurrencyShort(14.5, "USD")).toBe("$14.50");
+  });
+
+  it("sanitizes markdown image scraps into thumbnail url and clean text", () => {
+    expect(parseScrapPreview("![image](/api/scratch/assets/abc-123)")).toEqual({
+      text: "Image note",
+      imageUrl: "/api/scratch/assets/abc-123",
+    });
+    expect(parseScrapPreview("- Check diagram ![fig](https://example.com/a.png) tomorrow")).toEqual({
+      text: "Check diagram tomorrow",
+      imageUrl: "https://example.com/a.png",
+    });
+    expect(parseScrapPreview("Plain note about drizzle")).toEqual({
+      text: "Plain note about drizzle",
+      imageUrl: null,
+    });
   });
 });

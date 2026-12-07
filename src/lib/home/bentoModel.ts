@@ -271,6 +271,22 @@ export function formatCurrencyShort(amount: number, currency = "USD"): string {
   }
 }
 
+export function parseScrapPreview(raw: string): {
+  text: string;
+  imageUrl: string | null;
+} {
+  const src = raw ?? "";
+  const imgMatch = src.match(/!\[[^\]]*\]\(([^)\s]+)\)/);
+  const imageUrl = imgMatch ? imgMatch[1] : null;
+  const stripped = src
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
+    .replace(/^[#>*\-\s]+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const text = stripped || (imageUrl ? "Image note" : "Empty note");
+  return { text, imageUrl };
+}
+
 export function timeOfDayGreeting(now: Date, timeZone: string): string {
   try {
     const hourStr = new Intl.DateTimeFormat("en-US", {

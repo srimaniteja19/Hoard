@@ -5,18 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
-  BookOpen,
   Check,
-  CheckSquare,
-  CornerDownLeft,
+  Image as ImageIcon,
   Minus,
   Newspaper,
-  PenLine,
   Pin,
   Plus,
   Search,
-  Sparkles,
-  Wallet,
 } from "lucide-react";
 import type { OmniGazetteIssue } from "@/lib/gazette/omniGazette";
 import { HomeSundayGazetteModal } from "@/components/home/HomeSundayGazetteModal";
@@ -26,6 +21,7 @@ import {
   detectOmnibarIntent,
   formatCurrencyShort,
   parseQuickExpense,
+  parseScrapPreview,
   type HomeBentoBook,
   type HomeBentoData,
   type HomeBentoExpense,
@@ -44,13 +40,52 @@ type SearchBookmarkHit = {
   tag: string;
 };
 
-const STARTERS = [
+const OMNIBAR_SHORTCUTS = [
   { label: "/todo", seed: "/todo " },
-  { label: "$ spend", seed: "$" },
+  { label: "$", seed: "$" },
   { label: "/til", seed: "/til " },
   { label: "/scratch", seed: "/scratch " },
-  { label: "https://", seed: "https://" },
 ];
+
+function BookCoverThumb({ book }: { book: HomeBentoBook }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const src = book.customCoverUrl || book.coverUrl;
+
+  if (src && !imgFailed) {
+    return (
+      <div className="hb-book-jacket" style={{ background: book.accentColor, color: book.fgColor }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={book.title} onError={() => setImgFailed(true)} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="hb-book-jacket"
+      style={{
+        background: `color-mix(in oklab, ${book.accentColor} 78%, var(--paper))`,
+        color: book.fgColor || "var(--paper)",
+      }}
+    >
+      <span>{book.initial}</span>
+    </div>
+  );
+}
+
+function ScrapThumb({ imageUrl }: { imageUrl: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="hb-scrap-thumb">
+      {failed ? (
+        <ImageIcon size={12} />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={imageUrl} alt="Scrap attachment" onError={() => setFailed(true)} />
+      )}
+    </span>
+  );
+}
 
 export function HomeBento({
   initialData,
@@ -64,7 +99,7 @@ export function HomeBento({
   const [todos, setTodos] = useState<HomeBentoTodo[]>(initialData.todos);
   const [rituals, setRituals] = useState<HomeBentoTodo[]>(initialData.rituals);
   const [books, setBooks] = useState<HomeBentoBook[]>(initialData.books);
-  const [recall, setRecall] = useState(initialData.recall);
+  const [recall] = useState(initialData.recall);
   const [recallRated, setRecallRated] = useState<string | null>(null);
   const [recallBusy, setRecallBusy] = useState(false);
   const [tilStreak, setTilStreak] = useState(initialData.tilStreak);
@@ -96,7 +131,6 @@ export function HomeBento({
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
 
-  // Global Cmd/Ctrl+K shortcut to focus omnibar
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -108,7 +142,6 @@ export function HomeBento({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Lazy-load bookmark catalog when searching in omnibar
   useEffect(() => {
     const intent = detectOmnibarIntent(omnibar);
     if (!omniFocused || intent.kind !== "search" || !omnibar.trim() || catalog !== null) return;
@@ -137,21 +170,39 @@ export function HomeBento({
 
   const budget = useMemo(() => computeEnergyBudget(todos, rituals, 240), [todos, rituals]);
   const intent = useMemo(() => detectOmnibarIntent(omnibar), [omnibar]);
+  const openRitualCount = useMemo(() => rituals.filter((r) => r.state === "OPEN").length, [rituals]);
 
   const searchHits = useMemo(() => {
     const q = omnibar.trim().toLowerCase();
     if (!q || intent.kind !== "search") return [];
-    const hits: Array<{ id: string; title: string; meta: string; kind: "bookmark" | "todo" | "book"; url?: string; numericId?: number }> = [];
+    const hits: Array<{
+      id: string;
+      title: string;
+      meta: string;
+      kind: "bookmark" | "todo" | "book";
+      url?: string;
+      numericId?: number;
+    }> = [];
 
     for (const t of todos) {
       if (t.title.toLowerCase().includes(q)) {
-        hits.push({ id: `todo-${t.id}`, title: t.title, meta: `TODO · ${t.estimatedMinutes}M`, kind: "todo" });
+        hits.push({
+          id: `todo-${t.id}`,
+          title: t.title,
+          meta: `TODO · ${t.estimatedMinutes}M`,
+          kind: "todo",
+        });
       }
       if (hits.length >= 3) break;
     }
     for (const b of books) {
       if (b.title.toLowerCase().includes(q) || b.author.toLowerCase().includes(q)) {
-        hits.push({ id: `book-${b.id}`, title: b.title, meta: `BOOK · CH ${b.currentChapter}/${b.totalChapters}`, kind: "book" });
+        hits.push({
+          id: `book-${b.id}`,
+          title: b.title,
+          meta: `BOOK · CH ${b.currentChapter}/${b.totalChapters}`,
+          kind: "book",
+        });
       }
     }
     if (catalog) {
@@ -177,8 +228,6 @@ export function HomeBento({
   }, [omnibar, intent.kind, todos, books, catalog]);
 
   const showSearchDropdown = omniFocused && intent.kind === "search" && omnibar.trim().length > 0;
-
-  // ─── Actions ────────────────────────────────────────────────────────────
 
   async function addTodoFromText(rawText: string, clearFn: () => void, setBusy: (b: boolean) => void) {
     const trimmed = rawText.trim();
@@ -288,15 +337,17 @@ export function HomeBento({
         return;
       }
       const created = await res.json();
-      setScraps((prev) => [
-        {
-          id: created.id ?? `scrap-${Date.now()}`,
-          content: created.content ?? content,
-          createdAt: created.createdAt ?? new Date().toISOString(),
-          status: created.status ?? "raw",
-        },
-        ...prev,
-      ].slice(0, 4));
+      setScraps((prev) =>
+        [
+          {
+            id: created.id ?? `scrap-${Date.now()}`,
+            content: created.content ?? content,
+            createdAt: created.createdAt ?? new Date().toISOString(),
+            status: created.status ?? "raw",
+          },
+          ...prev,
+        ].slice(0, 4),
+      );
       clearFn();
       notify("Pinned to Scratch");
     } catch {
@@ -354,16 +405,18 @@ export function HomeBento({
           notify("Filed to TIL");
         } else {
           notify("Saved URL to Library");
-          setResume((prev) => [
-            {
-              id: Date.now(),
-              title: raw.replace(/^https?:\/\//i, "").slice(0, 48),
-              meta: "LIBRARY · JUST SAVED",
-              href: raw,
-              isExternal: true,
-            },
-            ...prev,
-          ].slice(0, 3));
+          setResume((prev) =>
+            [
+              {
+                id: Date.now(),
+                title: raw.replace(/^https?:\/\//i, "").slice(0, 48),
+                meta: "LIBRARY · JUST SAVED",
+                href: raw,
+                isExternal: true,
+              },
+              ...prev,
+            ].slice(0, 3),
+          );
         }
         router.refresh();
       } catch {
@@ -374,11 +427,8 @@ export function HomeBento({
       return;
     }
 
-    // Search submit: open active hit
     const hit = searchHits[selectedHitIdx];
-    if (hit) {
-      openSearchHit(hit);
-    }
+    if (hit) openSearchHit(hit);
   }
 
   function openSearchHit(hit: (typeof searchHits)[number]) {
@@ -461,7 +511,6 @@ export function HomeBento({
     [recall, recallBusy, recallRated, notify],
   );
 
-  // Keyboard shortcuts 1/2/3 for spaced recall when not typing
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = document.activeElement?.tagName;
@@ -479,120 +528,119 @@ export function HomeBento({
       ? Math.min(100, Math.round((money.totalSpentThisMonth / money.discretionaryPool) * 100))
       : 0;
 
+  const deckParts: string[] = [];
+  if (budget.openCount > 0) deckParts.push(`${budget.openCount} tasks open`);
+  else if (openRitualCount > 0) deckParts.push(`${openRitualCount} rituals open`);
+  else deckParts.push("All tasks clear");
+  if (money.discretionaryPool > 0) {
+    deckParts.push(`${formatCurrencyShort(Math.max(0, money.safeToSpendToday), money.currency)} safe today`);
+  }
+  if (tilStreak > 0) deckParts.push(`${tilStreak}d TIL streak`);
+
   return (
     <div className="hb-shell">
-      {/* Minimal Mint Workspace Header */}
-      <header className="hb-head">
-        <div className="hb-head-left">
+      {/* Printed Broadsheet Masthead */}
+      <header className="hb-masthead">
+        <div className="hb-masthead-left">
           <h1 className="hb-title">{initialData.dateLabel}</h1>
-          <span className="hb-live-pill">
-            <span className="hb-live-dot" aria-hidden="true" />
-            <span>{budget.openCount} open</span>
-            {tilStreak > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{tilStreak}d TIL streak</span>
-              </>
-            )}
-          </span>
+          <span className="hb-deck-line">{deckParts.join(" · ")}</span>
         </div>
 
-        <div className="hb-head-actions">
-          {gazette && (
-            <button
-              type="button"
-              className="hb-gazette-btn"
-              onClick={() => setIsGazetteOpen(true)}
-            >
-              <Newspaper size={13} />
-              <span>Gazette · Iss. {gazette.issueNumber}</span>
-            </button>
-          )}
-        </div>
+        {gazette && (
+          <button
+            type="button"
+            className="hb-gazette-btn"
+            onClick={() => setIsGazetteOpen(true)}
+          >
+            <Newspaper size={13} />
+            <span>Gazette · Iss. {gazette.issueNumber}</span>
+          </button>
+        )}
       </header>
 
-      {/* Slim Luminous Smart Omnibar */}
+      {/* Flush Architectural Smart Omnibar */}
       <div className="hb-omni-wrap">
         <div className="hb-omni">
-          <span className="hb-omni-icon" aria-hidden="true">
-            <Search size={15} />
-          </span>
-          <input
-            ref={omniRef}
-            type="text"
-            className="hb-omni-input"
-            value={omnibar}
-            placeholder="Capture or find… /todo reply to Sam · $14 coffee · /til … · /scratch … · https://…"
-            aria-label="Capture or search across Hoard"
-            onFocus={() => setOmniFocused(true)}
-            onBlur={() => window.setTimeout(() => setOmniFocused(false), 160)}
-            onChange={(e) => {
-              setOmnibar(e.target.value);
-              setSelectedHitIdx(0);
-            }}
-            onKeyDown={(e) => {
-              if (showSearchDropdown && searchHits.length > 0) {
-                if (e.key === "ArrowDown") {
-                  e.preventDefault();
-                  setSelectedHitIdx((i) => Math.min(i + 1, searchHits.length - 1));
-                  return;
-                }
-                if (e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setSelectedHitIdx((i) => Math.max(0, i - 1));
-                  return;
-                }
-              }
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void handleOmnibarSubmit();
-              } else if (e.key === "Escape") {
-                if (omnibar) setOmnibar("");
-                else omniRef.current?.blur();
-              }
-            }}
-          />
-          <span className="hb-intent-badge" data-kind={intent.kind}>
+          <span className="hb-omni-intent" data-kind={intent.kind}>
             {intent.route}
           </span>
+          <div className="hb-omni-field">
+            <span className="hb-omni-icon" aria-hidden="true">
+              <Search size={14} />
+            </span>
+            <input
+              ref={omniRef}
+              type="text"
+              className="hb-omni-input"
+              value={omnibar}
+              placeholder="Capture or find… /todo reply to Sam · $14 coffee · /til … · /scratch … · https://…"
+              aria-label="Capture or search across Hoard"
+              onFocus={() => setOmniFocused(true)}
+              onBlur={() => window.setTimeout(() => setOmniFocused(false), 160)}
+              onChange={(e) => {
+                setOmnibar(e.target.value);
+                setSelectedHitIdx(0);
+              }}
+              onKeyDown={(e) => {
+                if (showSearchDropdown && searchHits.length > 0) {
+                  if (e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setSelectedHitIdx((i) => Math.min(i + 1, searchHits.length - 1));
+                    return;
+                  }
+                  if (e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setSelectedHitIdx((i) => Math.max(0, i - 1));
+                    return;
+                  }
+                }
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleOmnibarSubmit();
+                } else if (e.key === "Escape") {
+                  if (omnibar) setOmnibar("");
+                  else omniRef.current?.blur();
+                }
+              }}
+            />
+          </div>
+
           {omnibar.trim() ? (
             <button
               type="button"
-              className="hb-omni-run"
+              className="hb-omni-submit"
               disabled={omniBusy}
               onClick={() => void handleOmnibarSubmit()}
             >
-              <CornerDownLeft size={12} />
-              <span>{intent.kind === "search" ? "Open" : "Save"}</span>
+              {intent.kind === "search" ? "Open ↵" : "Save ↵"}
             </button>
           ) : (
-            <span className="hb-omni-kbd" aria-hidden="true">
-              ⌘K
-            </span>
+            <div className="hb-omni-shortcuts">
+              {OMNIBAR_SHORTCUTS.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  className="hb-shortcut-btn"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setOmnibar(s.seed);
+                    omniRef.current?.focus();
+                  }}
+                >
+                  {s.label}
+                </button>
+              ))}
+              <span className="hb-omni-kbd" aria-hidden="true">
+                ⌘K
+              </span>
+            </div>
           )}
-        </div>
-
-        <div className="hb-starters">
-          {STARTERS.map((s) => (
-            <button
-              key={s.label}
-              type="button"
-              className="hb-starter"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                setOmnibar(s.seed);
-                omniRef.current?.focus();
-              }}
-            >
-              {s.label}
-            </button>
-          ))}
         </div>
 
         {showSearchDropdown && (
           <div className="hb-dropdown" role="listbox" aria-label="Workspace matches">
             {searchHits.length === 0 ? (
-              <div className="hb-empty" style={{ padding: "8px 10px" }}>
+              <div className="hb-empty" style={{ padding: "10px 14px" }}>
                 No matches for “{omnibar.trim()}” — prefix with /todo, /til, /scratch, or $ to capture.
               </div>
             ) : (
@@ -608,8 +656,12 @@ export function HomeBento({
                   onMouseEnter={() => setSelectedHitIdx(idx)}
                   onClick={() => openSearchHit(hit)}
                 >
-                  <span className="hb-drop-title">{hit.title}</span>
-                  <span className="hb-drop-meta">{hit.meta}</span>
+                  <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {hit.title}
+                  </span>
+                  <span className="hb-mono" style={{ fontSize: 10.5, color: "var(--hb-ink-muted)", flexShrink: 0 }}>
+                    {hit.meta}
+                  </span>
                 </button>
               ))
             )}
@@ -617,46 +669,43 @@ export function HomeBento({
         )}
       </div>
 
-      {/* Balanced 2×2 Mint-Infused Bento Grid */}
+      {/* Unified 2×2 Shared-Hairline Bento Grid */}
       <div className="hb-grid">
-        {/* TILE 1: TODAY (/todos) */}
-        <section className="hb-tile hb-tile--today" aria-label="Today's tasks and rituals">
-          <div className="space-y-3" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="hb-tile-head">
-              <div className="hb-tile-title-group">
-                <span className="hb-tile-badge" aria-hidden="true">
-                  <CheckSquare size={14} />
-                </span>
-                <h2 className="hb-tile-title">Today</h2>
-              </div>
-              <Link href="/todos" className="hb-tile-route">
+        {/* QUADRANT 1: TODAY */}
+        <section className="hb-quad hb-quad--today" aria-label="Today's agenda">
+          <div className="hb-qhead">
+            <h2 className="hb-qhead-title">Today</h2>
+            <div className="hb-qhead-right">
+              <span className="hb-qhead-stat">
+                {budget.total}m / {budget.cap}m
+              </span>
+              <Link href="/todos" className="hb-qhead-link">
                 <span>/todos</span>
                 <ArrowUpRight size={11} />
               </Link>
             </div>
+          </div>
 
-            {/* 4-Hour Energy Budget */}
+          <div className="hb-qbody">
             <div>
-              <div className="hb-budget-head">
+              <div className="hb-budget-meta">
                 <span>ENERGY BUDGET</span>
                 <span>
-                  {budget.total}m / {budget.cap}m
-                  {budget.overBy > 0 ? ` (+${budget.overBy}m)` : ""}
+                  DEEP {budget.deep}m · SHALLOW {budget.shallow}m · RITUAL {budget.ritual}m
                 </span>
               </div>
               <div className="hb-budget-track" aria-label={`Planned ${budget.total} of ${budget.cap} minutes`}>
-                <div className="hb-budget-seg hb-budget-seg--deep" style={{ width: `${budget.deepPct}%` }} title={`Deep ${budget.deep}m`} />
-                <div className="hb-budget-seg hb-budget-seg--shallow" style={{ width: `${budget.shallowPct}%` }} title={`Shallow ${budget.shallow}m`} />
-                <div className="hb-budget-seg hb-budget-seg--errand" style={{ width: `${budget.errandPct}%` }} title={`Errand ${budget.errand}m`} />
-                <div className="hb-budget-seg hb-budget-seg--ritual" style={{ width: `${budget.ritualPct}%` }} title={`Ritual ${budget.ritual}m`} />
+                <div className="hb-budget-seg hb-budget-seg--deep" style={{ width: `${budget.deepPct}%` }} />
+                <div className="hb-budget-seg hb-budget-seg--shallow" style={{ width: `${budget.shallowPct}%` }} />
+                <div className="hb-budget-seg hb-budget-seg--errand" style={{ width: `${budget.errandPct}%` }} />
+                <div className="hb-budget-seg hb-budget-seg--ritual" style={{ width: `${budget.ritualPct}%` }} />
               </div>
             </div>
 
-            {/* Checkable Tasks */}
             <div className="hb-todo-list">
               {todos.length === 0 ? (
-                <p className="hb-empty" style={{ margin: 0 }}>
-                  Nothing due today — add a quick task below or enjoy the clear slate.
+                <p className="hb-empty">
+                  Clear slate today — capture a task below or check off a daily ritual.
                 </p>
               ) : (
                 todos.slice(0, 5).map((item) => {
@@ -671,7 +720,7 @@ export function HomeBento({
                           aria-label={done ? `Reopen ${item.title}` : `Complete ${item.title}`}
                           onClick={() => void toggleTodo(item, false)}
                         >
-                          {done ? <Check size={11} strokeWidth={2.8} /> : null}
+                          {done ? <Check size={11} strokeWidth={3} /> : null}
                         </button>
                         <span className="hb-todo-text" data-done={done}>
                           {item.title}
@@ -680,7 +729,9 @@ export function HomeBento({
                       <div className="hb-todo-right">
                         {item.isOverdue && !done && <span className="hb-overdue-tag">Overdue</span>}
                         <span className="hb-energy-dot" data-energy={item.energy} title={item.energy.toLowerCase()} />
-                        <span className="hb-mins">{item.estimatedMinutes}m</span>
+                        <span className="hb-mono" style={{ fontSize: 11, color: "var(--hb-ink-muted)" }}>
+                          {item.estimatedMinutes}m
+                        </span>
                       </div>
                     </div>
                   );
@@ -689,20 +740,20 @@ export function HomeBento({
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div>
             {rituals.length > 0 && (
-              <div className="hb-ritual-row" aria-label="Daily rituals">
+              <div className="hb-ritual-strip" aria-label="Daily rituals">
                 {rituals.map((r) => {
                   const done = r.state === "DONE";
                   return (
                     <button
                       key={r.id}
                       type="button"
-                      className="hb-ritual-pill"
+                      className="hb-ritual-stamp"
                       data-done={done}
                       onClick={() => void toggleTodo(r, true)}
                     >
-                      <span className="hb-ritual-box">
+                      <span className="hb-check" data-done={done} style={{ width: 13, height: 13, pointerEvents: "none" }}>
                         {done ? <Check size={9} strokeWidth={3} /> : null}
                       </span>
                       <span>{r.title}</span>
@@ -713,7 +764,7 @@ export function HomeBento({
             )}
 
             <form
-              className="hb-inline-form"
+              className="hb-qfoot"
               onSubmit={(e) => {
                 e.preventDefault();
                 void addTodoFromText(todoDraft, () => setTodoDraft(""), setTodoAdding);
@@ -721,14 +772,14 @@ export function HomeBento({
             >
               <input
                 type="text"
-                className="hb-inline-input"
+                className="hb-qfoot-input"
                 value={todoDraft}
                 placeholder="+ Add task to Today (~15m)…"
                 onChange={(e) => setTodoDraft(e.target.value)}
               />
               <button
                 type="submit"
-                className="hb-btn-mini hb-btn-mini--mint"
+                className="hb-btn-sharp hb-btn-sharp--flush"
                 disabled={todoAdding || !todoDraft.trim()}
               >
                 Add
@@ -737,55 +788,39 @@ export function HomeBento({
           </div>
         </section>
 
-        {/* TILE 2: READING & RECALL (/marginalia · /til) */}
-        <section className="hb-tile hb-tile--reading" aria-label="Reading and spaced recall">
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="hb-tile-head">
-              <div className="hb-tile-title-group">
-                <span className="hb-tile-badge" aria-hidden="true">
-                  <BookOpen size={14} />
-                </span>
-                <h2 className="hb-tile-title">Reading &amp; Recall</h2>
-              </div>
-              <Link href="/marginalia" className="hb-tile-route">
+        {/* QUADRANT 2: READING & RECALL */}
+        <section className="hb-quad" aria-label="Reading and spaced recall">
+          <div className="hb-qhead hb-qhead--cyan">
+            <h2 className="hb-qhead-title">Reading &amp; Recall</h2>
+            <div className="hb-qhead-right">
+              <span className="hb-qhead-stat">{books.length} reading</span>
+              <Link href="/marginalia" className="hb-qhead-link">
                 <span>/marginalia</span>
                 <ArrowUpRight size={11} />
               </Link>
             </div>
+          </div>
 
+          <div className="hb-qbody">
             {books.length === 0 ? (
-              <p className="hb-empty" style={{ margin: 0 }}>
-                No active books yet — start one in Marginalia to track chapters here.
+              <p className="hb-empty">
+                No active books — start one in Marginalia to step chapters here.
               </p>
             ) : (
               <div className="hb-book-list">
                 {books.slice(0, 2).map((book) => {
                   const pct = Math.min(100, Math.round((book.currentChapter / book.totalChapters) * 100));
-                  const thumb = book.customCoverUrl || book.coverUrl;
                   return (
                     <div key={book.id} className="hb-book-row">
                       <div className="hb-book-left">
-                        <div
-                          className="hb-book-cover"
-                          style={{
-                            background: `color-mix(in srgb, ${book.accentColor} 22%, var(--paper))`,
-                            color: "var(--ink)",
-                          }}
-                        >
-                          {thumb ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={thumb} alt={book.title} />
-                          ) : (
-                            book.initial
-                          )}
-                        </div>
+                        <BookCoverThumb book={book} />
                         <div className="hb-book-meta">
                           <div className="hb-book-title">{book.title}</div>
-                          <div className="hb-book-progress-row">
-                            <div className="hb-book-ch-bar">
-                              <div className="hb-book-ch-fill" style={{ width: `${pct}%` }} />
+                          <div className="hb-book-progress">
+                            <div className="hb-book-bar">
+                              <div className="hb-book-bar-fill" style={{ width: `${pct}%` }} />
                             </div>
-                            <span className="hb-mono" style={{ fontSize: 11, color: "var(--hb-muted)" }}>
+                            <span className="hb-mono" style={{ fontSize: 11, color: "var(--hb-ink-muted)" }}>
                               Ch {book.currentChapter}/{book.totalChapters} · {pct}%
                             </span>
                           </div>
@@ -818,14 +853,11 @@ export function HomeBento({
             )}
           </div>
 
-          <div className="hb-recall-box">
-            <div className="hb-recall-head">
-              <span className="hb-recall-kicker">
-                <Sparkles size={11} />
-                <span>Spaced Recall</span>
-              </span>
+          <div className="hb-recall-plate">
+            <div className="hb-recall-top">
+              <span className="hb-recall-label">Spaced Recall</span>
               {recall && (
-                <span className="hb-conf-dots" aria-label={`Confidence ${recall.confidence}%`}>
+                <span className="hb-conf-squares" aria-label={`Confidence ${recall.confidence}%`}>
                   {Array.from({ length: 5 }, (_, i) => (
                     <i key={i} data-on={i < Math.round(recall.confidence / 20)} />
                   ))}
@@ -834,17 +866,17 @@ export function HomeBento({
             </div>
 
             {!recall ? (
-              <p className="hb-empty" style={{ margin: 0, padding: "4px 0" }}>
+              <p style={{ margin: 0, fontSize: 12.5, color: "var(--hb-recall-muted)" }}>
                 All caught up — no TIL card due right now.
               </p>
             ) : recallRated ? (
-              <div className="hb-mono" style={{ fontSize: 12, color: "var(--hb-mint)" }}>
-                Rated {recallRated} — next review scheduled.
+              <div className="hb-mono" style={{ fontSize: 12, color: "var(--hb-recall-accent)" }}>
+                RATED {recallRated.toUpperCase()} — NEXT REVIEW SCHEDULED.
               </div>
             ) : (
               <>
-                <p className="hb-recall-body">{recall.text}</p>
-                <div className="hb-recall-actions">
+                <p className="hb-recall-copy">{recall.text}</p>
+                <div className="hb-recall-btns">
                   <button
                     type="button"
                     className="hb-recall-btn"
@@ -875,51 +907,55 @@ export function HomeBento({
           </div>
         </section>
 
-        {/* TILE 3: MONEY PULSE (/ledger) */}
-        <section className="hb-tile hb-tile--money" aria-label="Money pulse and quick spend">
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div className="hb-tile-head">
-              <div className="hb-tile-title-group">
-                <span className="hb-tile-badge" aria-hidden="true">
-                  <Wallet size={14} />
-                </span>
-                <h2 className="hb-tile-title">Money Pulse</h2>
-              </div>
-              <Link href="/ledger" className="hb-tile-route">
+        {/* QUADRANT 3: MONEY PULSE */}
+        <section className="hb-quad hb-quad--money" aria-label="Money pulse and quick spend">
+          <div className="hb-qhead hb-qhead--gold">
+            <h2 className="hb-qhead-title">Money Pulse</h2>
+            <div className="hb-qhead-right">
+              <span className="hb-qhead-stat">{monthSpendRatio}% used</span>
+              <Link href="/ledger" className="hb-qhead-link">
                 <span>/ledger</span>
                 <ArrowUpRight size={11} />
               </Link>
             </div>
+          </div>
 
-            <div className="hb-money-hero">
-              <div>
-                <div className="hb-money-figure">
-                  {formatCurrencyShort(money.totalSpentThisMonth, money.currency)}
+          <div className="hb-qbody">
+            <div className="hb-money-top">
+              {money.discretionaryPool > 0 ? (
+                <div>
+                  <div className="hb-money-hero-val" data-over={money.isOverBudgetToday}>
+                    {formatCurrencyShort(Math.max(0, money.safeToSpendToday), money.currency)}
+                  </div>
+                  <div className="hb-money-hero-lbl">
+                    {money.isOverBudgetToday ? "Over daily pace" : "Safe to spend today"}
+                  </div>
                 </div>
-                <div className="hb-money-sub">
-                  {money.discretionaryPool > 0
-                    ? `of ${formatCurrencyShort(money.discretionaryPool, money.currency)} monthly pool (${monthSpendRatio}%)`
-                    : `${formatCurrencyShort(money.spentToday, money.currency)} spent today`}
+              ) : (
+                <div>
+                  <div className="hb-money-hero-val">
+                    {formatCurrencyShort(money.totalSpentThisMonth, money.currency)}
+                  </div>
+                  <div className="hb-money-hero-lbl">Spent this month</div>
                 </div>
-              </div>
+              )}
 
-              <div className="hb-safe-pill" data-over={money.isOverBudgetToday}>
-                <span className="hb-safe-val">
-                  {formatCurrencyShort(Math.max(0, money.safeToSpendToday), money.currency)}
-                </span>
-                <span className="hb-safe-lbl">
-                  {money.isOverBudgetToday ? "Over today" : "Safe today"}
-                </span>
+              <div className="hb-money-right">
+                <div>{formatCurrencyShort(money.spentToday, money.currency)} today</div>
+                <div>
+                  {formatCurrencyShort(money.totalSpentThisMonth, money.currency)} /{" "}
+                  {formatCurrencyShort(money.discretionaryPool, money.currency)} pool
+                </div>
               </div>
             </div>
 
-            <div className="hb-pace-bar" aria-label={`Monthly discretionary spend ${monthSpendRatio}%`}>
+            <div className="hb-pace-track" aria-label={`Monthly discretionary spend ${monthSpendRatio}%`}>
               <div className="hb-pace-fill" style={{ width: `${monthSpendRatio}%` }} />
             </div>
 
             {money.nextRenewal && (
-              <div className="hb-renewal-strip">
-                <span style={{ color: "var(--hb-muted)" }}>
+              <div className="hb-renewal-line">
+                <span style={{ color: "var(--hb-ink-muted)" }}>
                   Next renewal: <strong style={{ color: "var(--ink)" }}>{money.nextRenewal.name}</strong>
                 </span>
                 <span className="hb-mono" style={{ fontSize: 11.5 }}>
@@ -931,19 +967,17 @@ export function HomeBento({
 
             <div>
               {money.recentExpenses.length === 0 ? (
-                <p className="hb-empty" style={{ margin: 0 }}>
-                  No expenses logged yet this month.
-                </p>
+                <p className="hb-empty">No expenses logged yet this month.</p>
               ) : (
-                money.recentExpenses.slice(0, 2).map((exp) => (
+                money.recentExpenses.slice(0, 3).map((exp) => (
                   <div key={exp.id} className="hb-expense-row">
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {exp.note}
                     </span>
                     <span className="hb-mono" style={{ fontSize: 12, flexShrink: 0 }}>
                       {formatCurrencyShort(exp.amount, exp.currency)}
-                      <span style={{ color: "var(--hb-muted)", marginLeft: 6, fontSize: 10.5 }}>
-                        {exp.date === initialData.todayIso ? "Today" : exp.date.slice(5)}
+                      <span style={{ color: "var(--hb-ink-muted)", marginLeft: 8, fontSize: 10.5 }}>
+                        {exp.date === initialData.todayIso ? "TODAY" : exp.date.slice(5)}
                       </span>
                     </span>
                   </div>
@@ -953,7 +987,7 @@ export function HomeBento({
           </div>
 
           <form
-            className="hb-inline-form"
+            className="hb-qfoot"
             onSubmit={(e) => {
               e.preventDefault();
               void addExpenseFromText(expenseDraft, () => setExpenseDraft(""), setExpenseAdding);
@@ -961,14 +995,14 @@ export function HomeBento({
           >
             <input
               type="text"
-              className="hb-inline-input"
+              className="hb-qfoot-input"
               value={expenseDraft}
-              placeholder="Quick log spend: 14 coffee"
+              placeholder="Quick log spend: 14 coffee…"
               onChange={(e) => setExpenseDraft(e.target.value)}
             />
             <button
               type="submit"
-              className="hb-btn-mini hb-btn-mini--mint"
+              className="hb-btn-sharp hb-btn-sharp--flush"
               disabled={expenseAdding || !expenseDraft.trim()}
             >
               Log
@@ -976,20 +1010,35 @@ export function HomeBento({
           </form>
         </section>
 
-        {/* TILE 4: SCRATCH & RESUME (/scratch · /library) */}
-        <section className="hb-tile hb-tile--scratch" aria-label="Scratchpad and resume">
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div className="hb-tile-head">
-              <div className="hb-tile-title-group">
-                <span className="hb-tile-badge" aria-hidden="true">
-                  <PenLine size={14} />
-                </span>
-                <h2 className="hb-tile-title">Scratch &amp; Resume</h2>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        {/* QUADRANT 4: SCRATCH & RESUME */}
+        <section className="hb-quad hb-quad--scratch" aria-label="Scratchpad and resume">
+          <div className="hb-qhead hb-qhead--iris">
+            <h2 className="hb-qhead-title">Scratch &amp; Resume</h2>
+            <div className="hb-qhead-right">
+              <Link href="/scratch" className="hb-qhead-link">
+                <span>/scratch</span>
+                <ArrowUpRight size={11} />
+              </Link>
+            </div>
+          </div>
+
+          <div className="hb-qbody">
+            <textarea
+              className="hb-scratch-pad"
+              rows={2}
+              value={scratchDraft}
+              placeholder="Write a quick note, snippet, or reminder…"
+              onChange={(e) => setScratchDraft(e.target.value)}
+            />
+
+            <div className="hb-scratch-tools">
+              <span className="hb-mono" style={{ fontSize: 10, color: "var(--hb-ink-muted)", letterSpacing: "0.06em" }}>
+                RECENT SCRAPS
+              </span>
+              <div style={{ display: "flex", gap: 6 }}>
                 <button
                   type="button"
-                  className="hb-btn-mini"
+                  className="hb-btn-sharp"
                   disabled={scratchBusy || !scratchDraft.trim()}
                   onClick={() => {
                     const line = scratchDraft.trim().split("\n")[0]?.replace(/^[-*]\s*/, "");
@@ -1000,90 +1049,79 @@ export function HomeBento({
                 </button>
                 <button
                   type="button"
-                  className="hb-btn-mini hb-btn-mini--mint"
+                  className="hb-btn-sharp"
+                  style={{ background: "var(--hb-plate-mint)" }}
                   disabled={scratchBusy || !scratchDraft.trim()}
                   onClick={() => void addScrapFromText(scratchDraft, () => setScratchDraft(""), setScratchBusy)}
                 >
                   Pin
                 </button>
-                <Link href="/scratch" className="hb-tile-route">
-                  <span>/scratch</span>
-                  <ArrowUpRight size={11} />
-                </Link>
               </div>
             </div>
 
-            <textarea
-              className="hb-scratch-pad"
-              rows={3}
-              value={scratchDraft}
-              placeholder="Jot a fleeting thought, snippet, or reminder… Pin to Scratch or push first line → Todo."
-              onChange={(e) => setScratchDraft(e.target.value)}
-            />
-
-            {scraps.slice(0, 2).map((scrap) => (
-              <div key={scrap.id} className="hb-scrap-chip">
-                <Pin size={11} style={{ color: "var(--hb-mint)", flexShrink: 0 }} />
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {scrap.content}
-                </span>
-              </div>
-            ))}
+            <div>
+              {scraps.length === 0 ? (
+                <p className="hb-empty">No recent scraps yet.</p>
+              ) : (
+                scraps.slice(0, 2).map((scrap) => {
+                  const preview = parseScrapPreview(scrap.content);
+                  return (
+                    <div key={scrap.id} className="hb-scrap-row">
+                      {preview.imageUrl ? (
+                        <ScrapThumb imageUrl={preview.imageUrl} />
+                      ) : (
+                        <Pin size={12} style={{ color: "var(--hb-mint)", flexShrink: 0 }} />
+                      )}
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {preview.text}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
           </div>
 
-          <div style={{ paddingTop: 10, borderTop: "1px solid var(--hb-border)" }}>
-            <div
-              className="hb-mono"
-              style={{
-                fontSize: 10,
-                textTransform: "uppercase",
-                letterSpacing: "0.08em",
-                color: "var(--hb-muted)",
-                marginBottom: 4,
-              }}
-            >
-              Pick up where you left off
-            </div>
+          <div className="hb-resume-band">
+            <div className="hb-resume-lbl">Pick up where you left off</div>
             {resume.length === 0 ? (
-              <p className="hb-empty" style={{ margin: 0, padding: "4px 0" }}>
+              <p className="hb-empty" style={{ padding: "2px 0" }}>
                 Save an article or repo in Library to resume here.
               </p>
             ) : (
-              <div className="hb-resume-list">
-                {resume.slice(0, 2).map((item) =>
-                  item.isExternal ? (
-                    <a
-                      key={item.id}
-                      href={item.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="hb-resume-row"
-                      onClick={() => {
-                        fetch(`/api/bookmarks/${item.id}/use`, {
-                          method: "POST",
-                          credentials: "include",
-                        }).catch(() => {});
-                      }}
-                    >
-                      <span style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {item.title}
-                      </span>
-                      <span className="hb-mono" style={{ fontSize: 10, color: "var(--hb-muted)", flexShrink: 0 }}>
-                        {item.meta}
-                      </span>
-                    </a>
-                  ) : (
-                    <Link key={item.id} href={item.href} className="hb-resume-row">
-                      <span style={{ fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {item.title}
-                      </span>
-                      <span className="hb-mono" style={{ fontSize: 10, color: "var(--hb-muted)", flexShrink: 0 }}>
-                        {item.meta}
-                      </span>
-                    </Link>
-                  ),
-                )}
-              </div>
+              resume.slice(0, 2).map((item) =>
+                item.isExternal ? (
+                  <a
+                    key={item.id}
+                    href={item.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hb-resume-row"
+                    onClick={() => {
+                      fetch(`/api/bookmarks/${item.id}/use`, {
+                        method: "POST",
+                        credentials: "include",
+                      }).catch(() => {});
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {item.title}
+                    </span>
+                    <span className="hb-mono" style={{ fontSize: 10, color: "var(--hb-ink-muted)", flexShrink: 0 }}>
+                      {item.meta}
+                    </span>
+                  </a>
+                ) : (
+                  <Link key={item.id} href={item.href} className="hb-resume-row">
+                    <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {item.title}
+                    </span>
+                    <span className="hb-mono" style={{ fontSize: 10, color: "var(--hb-ink-muted)", flexShrink: 0 }}>
+                      {item.meta}
+                    </span>
+                  </Link>
+                ),
+              )
             )}
           </div>
         </section>
@@ -1100,8 +1138,7 @@ export function HomeBento({
 
       {toast && (
         <div className="hb-toast" role="status" aria-live="polite">
-          <span className="hb-live-dot" aria-hidden="true" />
-          <span>{toast}</span>
+          {toast}
         </div>
       )}
     </div>
