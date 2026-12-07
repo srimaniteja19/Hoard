@@ -448,64 +448,68 @@ function TodosPageContent() {
 
             <div className="td-controls">
               {activeTab === "today" && (
-                <>
-                  <div className="td-seg" role="group" aria-label="Energy filter">
-                    {ENERGY_FILTERS.map((energy) => (
-                      <button
-                        key={energy}
-                        type="button"
-                        className={`td-seg-btn ${energyFilter === energy ? "is-active" : ""}`}
-                        onClick={() => {
-                          playSound.click();
-                          updateQuery({ energy });
-                        }}
-                      >
-                        {energy === "ALL" ? "All" : energy.toLowerCase()}
-                      </button>
-                    ))}
-                  </div>
-
-                  <select
-                    aria-label="Maximum task duration"
-                    className="td-select"
-                    value={time}
-                    onChange={(event) => updateQuery({ time: Number(event.target.value) })}
-                  >
-                    <option value={180}>Any time</option>
-                    <option value={15}>≤ 15m</option>
-                    <option value={25}>≤ 25m</option>
-                    <option value={45}>≤ 45m</option>
-                    <option value={90}>≤ 90m</option>
-                  </select>
-
-                  <button
-                    type="button"
-                    className={`td-btn ${calendarOpen ? "td-btn--primary" : ""}`}
-                    onClick={() => setCalendarOpen((prev) => !prev)}
-                    aria-expanded={calendarOpen}
-                  >
-                    <CalendarIcon size={13} strokeWidth={2.2} aria-hidden="true" />
-                    Month
-                  </button>
-
-                  <button
-                    type="button"
-                    className="td-btn"
-                    onClick={() => {
-                      playSound.click();
-                      setIsSpeedRunOpen(true);
-                    }}
-                    title="Keyboard Speed Run (Press T)"
-                  >
-                    <Zap size={13} strokeWidth={2.2} aria-hidden="true" />
-                    Speed Run
-                  </button>
-                </>
+                <div className="td-seg" role="group" aria-label="Energy filter">
+                  {ENERGY_FILTERS.map((energy) => (
+                    <button
+                      key={energy}
+                      type="button"
+                      className={`td-seg-btn ${energyFilter === energy ? "is-active" : ""}`}
+                      onClick={() => {
+                        playSound.click();
+                        updateQuery({ energy });
+                      }}
+                    >
+                      {energy === "ALL" ? "All" : energy.toLowerCase()}
+                    </button>
+                  ))}
+                </div>
               )}
 
-              <Link href="/todos/history" className="td-btn">
-                History →
-              </Link>
+              <div className="td-controls-aux">
+                {activeTab === "today" && (
+                  <>
+                    <select
+                      aria-label="Maximum task duration"
+                      className="td-select"
+                      value={time}
+                      onChange={(event) => updateQuery({ time: Number(event.target.value) })}
+                    >
+                      <option value={180}>Any time</option>
+                      <option value={15}>≤ 15m</option>
+                      <option value={25}>≤ 25m</option>
+                      <option value={45}>≤ 45m</option>
+                      <option value={90}>≤ 90m</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      className={`td-btn ${calendarOpen ? "td-btn--primary" : ""}`}
+                      onClick={() => setCalendarOpen((prev) => !prev)}
+                      aria-expanded={calendarOpen}
+                    >
+                      <CalendarIcon size={13} strokeWidth={2.2} aria-hidden="true" />
+                      Month
+                    </button>
+
+                    <button
+                      type="button"
+                      className="td-btn"
+                      onClick={() => {
+                        playSound.click();
+                        setIsSpeedRunOpen(true);
+                      }}
+                      title="Keyboard Speed Run (Press T)"
+                    >
+                      <Zap size={13} strokeWidth={2.2} aria-hidden="true" />
+                      Speed Run
+                    </button>
+                  </>
+                )}
+
+                <Link href="/todos/history" className="td-btn">
+                  History →
+                </Link>
+              </div>
             </div>
           </header>
 
