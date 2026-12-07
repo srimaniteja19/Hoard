@@ -88,10 +88,10 @@ export const ExpenseAnalyticsView: React.FC<ExpenseAnalyticsViewProps> = ({
     horizon === "THIS_WEEK"
       ? "This week"
       : horizon === "THIS_MONTH"
-      ? "This month"
-      : horizon === "THIS_YEAR"
-      ? "This year"
-      : "All time";
+        ? "This month"
+        : horizon === "THIS_YEAR"
+          ? "This year"
+          : "All time";
 
   return (
     <div className="lg-book-root">

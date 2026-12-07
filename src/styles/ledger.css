@@ -98,6 +98,7 @@
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
@@ -463,10 +464,10 @@
   min-width: 0;
 }
 
-.lg-band-flush > .lg-panel,
-.lg-band-flush > .lg-chart-panel,
-.lg-desk__stream > .lg-chart-panel,
-.lg-desk__side > .lg-chart-panel {
+.lg-band-flush>.lg-panel,
+.lg-band-flush>.lg-chart-panel,
+.lg-desk__stream>.lg-chart-panel,
+.lg-desk__side>.lg-chart-panel {
   border: none;
   padding: 20px 26px;
 }
@@ -493,7 +494,7 @@
   padding: 24px 26px;
 }
 
-.lg-desk__side > .lg-chart-panel {
+.lg-desk__side>.lg-chart-panel {
   padding: 22px 24px;
 }
 
@@ -528,7 +529,7 @@
   background: color-mix(in oklab, var(--orange) 12%, var(--paper));
 }
 
-.lg-folio-grid > .lg-folio-cell:last-child:nth-child(odd) {
+.lg-folio-grid>.lg-folio-cell:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 
@@ -1403,12 +1404,12 @@ input[type="range"].lg-inspector-range::-moz-range-thumb {
   min-width: 0;
 }
 
-.lg-analytics-band > * {
+.lg-analytics-band>* {
   min-width: 0;
   max-width: 100%;
 }
 
-.lg-analytics-band > .lg-chart-panel {
+.lg-analytics-band>.lg-chart-panel {
   border: none;
   border-right: var(--lg-rule);
   padding: 22px 26px;
@@ -1417,7 +1418,7 @@ input[type="range"].lg-inspector-range::-moz-range-thumb {
   background: var(--paper, var(--card));
 }
 
-.lg-analytics-band > .lg-chart-panel:last-child {
+.lg-analytics-band>.lg-chart-panel:last-child {
   border-right: none;
 }
 
@@ -1809,13 +1810,14 @@ input[type="range"].lg-inspector-range::-moz-range-thumb {
 }
 
 .lg-segmented--ink {
+  align-self: flex-start;
   border-color: var(--paper);
   background: transparent;
 }
 
 .lg-segmented--ink .lg-seg-btn {
   border-right-color: var(--paper);
-  color: var(--lg-rev-muted);
+  color: var(--paper);
 }
 
 .lg-segmented--ink .lg-seg-btn:hover {
@@ -1826,12 +1828,6 @@ input[type="range"].lg-inspector-range::-moz-range-thumb {
 .lg-segmented--ink .lg-seg-btn.active {
   background: var(--paper);
   color: var(--ink);
-}
-
-.lg-input--ink {
-  border-color: var(--paper);
-  background: var(--ink);
-  color: var(--paper);
 }
 
 .lg-hero-equation {
@@ -2054,6 +2050,18 @@ input[type="range"].lg-inspector-range::-moz-range-thumb {
 .lg-select-sm {
   padding: 6px 8px;
   font-size: 12.5px;
+}
+
+.lg-input.lg-input--ink,
+.lg-inspector .lg-input--ink {
+  border-color: var(--paper);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.lg-input.lg-input--ink::placeholder,
+.lg-inspector .lg-input--ink::placeholder {
+  color: var(--lg-rev-muted);
 }
 
 .lg-input-narrow {
@@ -2370,6 +2378,53 @@ input[type="range"].lg-range::-moz-range-thumb {
   min-width: 0;
   height: auto;
   display: block;
+}
+
+.lg-sankey-mobile-flow {
+  display: none;
+}
+
+.lg-sankey-mobile-summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: var(--lg-rule);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lg-sankey-mobile-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1.5px solid var(--border-ink, var(--ink));
+}
+
+.lg-sankey-mobile-row__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lg-sankey-mobile-row__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.lg-sankey-mobile-row__sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--lg-ink-muted);
 }
 
 .lg-subview-hero {
@@ -3807,22 +3862,32 @@ input[type="range"].lg-range::-moz-range-thumb {
   background: var(--lg-neg);
 }
 
-.dues-today-list,
+.dues-today-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: var(--lg-rule);
+}
+
 .dues-archive-feed {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
 }
 
-.dues-today-row,
-.dues-archive-card {
+.dues-today-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 12px;
-  border: 1.5px solid var(--border-ink, var(--ink));
-  background: var(--cream);
+  padding: 11px 4px;
+  border: none;
+  border-bottom: 1.5px solid var(--border-ink, var(--ink));
+  background: transparent;
+}
+
+.dues-today-row:hover {
+  background: var(--lg-surface-muted);
 }
 
 .dues-today-left,
@@ -3983,14 +4048,6 @@ input[type="range"].lg-range::-moz-range-thumb {
   font-weight: 800;
 }
 
-.dues-archive-control-box {
-  flex-direction: column;
-  align-items: stretch;
-  padding: 14px 16px;
-  background: var(--cream);
-  border: var(--lg-rule);
-}
-
 .dues-archive-search-wrap,
 .dues-date-input-wrap,
 .dues-archive-sort-wrap {
@@ -4058,7 +4115,10 @@ input[type="range"].lg-range::-moz-range-thumb {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
   background: var(--border-ink, var(--ink));
-  border: var(--lg-rule);
+  border-top: var(--lg-rule);
+  border-bottom: var(--lg-rule);
+  border-left: none;
+  border-right: none;
 }
 
 .dues-cat-stat-card {
@@ -4067,6 +4127,10 @@ input[type="range"].lg-range::-moz-range-thumb {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.dues-cat-cards-grid > .dues-cat-stat-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .dues-top-expenses-grid {
@@ -4200,9 +4264,11 @@ input[type="range"].lg-range::-moz-range-thumb {
 }
 
 .dues-dow-chart-card {
-  background: var(--cream);
-  border: var(--lg-rule);
-  padding: 14px;
+  background: transparent;
+  border: none;
+  border-top: var(--lg-rule);
+  border-bottom: var(--lg-rule);
+  padding: 14px 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -4309,11 +4375,21 @@ input[type="range"].lg-range::-moz-range-thumb {
 }
 
 .dues-cat-card-title-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
   font-weight: 700;
   font-size: 12.5px;
+}
+
+.dues-cat-card-pct {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lg-ink-muted);
 }
 
 .dues-cat-card-amount {
@@ -4456,7 +4532,7 @@ input[type="range"].lg-range::-moz-range-thumb {
   gap: 5px;
 }
 
-.ledger-field > label {
+.ledger-field>label {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -5026,16 +5102,33 @@ input[type="range"].lg-range::-moz-range-thumb {
     border-bottom: var(--lg-rule);
   }
 
+  .lg-sankey-plot-desktop {
+    display: none;
+  }
+
+  .lg-sankey-mobile-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-top: var(--lg-rule);
+  }
+
+  .lg-svg-scroll > svg.lg-amort-svg {
+    width: 540px;
+    min-width: 540px;
+    max-width: none;
+  }
+
   .lg-analytics-band {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lg-analytics-band > .lg-chart-panel {
+  .lg-analytics-band>.lg-chart-panel {
     border-right: none;
     border-bottom: var(--lg-rule);
   }
 
-  .lg-analytics-band > .lg-chart-panel:last-child {
+  .lg-analytics-band>.lg-chart-panel:last-child {
     border-bottom: none;
   }
 }
@@ -5307,9 +5400,9 @@ input[type="range"].lg-range::-moz-range-thumb {
 
   .lg-desk__stream,
   .lg-desk__side,
-  .lg-desk__side > .lg-chart-panel,
-  .lg-band-flush > .lg-panel,
-  .lg-band-flush > .lg-chart-panel,
+  .lg-desk__side>.lg-chart-panel,
+  .lg-band-flush>.lg-panel,
+  .lg-band-flush>.lg-chart-panel,
   .lg-inspector {
     padding: 16px 14px;
   }
@@ -5337,11 +5430,28 @@ input[type="range"].lg-range::-moz-range-thumb {
     padding: 16px 14px;
   }
 
+  .lg-sankey-plot-desktop {
+    display: none;
+  }
+
+  .lg-sankey-mobile-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border-top: var(--lg-rule);
+  }
+
+  .lg-svg-scroll > svg.lg-amort-svg {
+    width: 540px;
+    min-width: 540px;
+    max-width: none;
+  }
+
   .lg-analytics-band {
     padding: 0;
   }
 
-  .lg-analytics-band > .lg-chart-panel {
+  .lg-analytics-band>.lg-chart-panel {
     padding: 16px 14px;
   }
 
@@ -5426,6 +5536,7 @@ input[type="range"].lg-range::-moz-range-thumb {
 }
 
 @media (max-width: 520px) {
+
   .lg-hero-band,
   .lg-hero-band--4 {
     grid-template-columns: minmax(0, 1fr);

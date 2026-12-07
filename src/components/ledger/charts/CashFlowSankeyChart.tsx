@@ -189,7 +189,7 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
 
   return (
     <div className="lg-sankey-wrap">
-      <div className="lg-chart-plot lg-svg-scroll">
+      <div className="lg-chart-plot lg-svg-scroll lg-sankey-plot-desktop">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           className="lg-sankey-svg"
@@ -326,6 +326,35 @@ export const CashFlowSankeyChart: React.FC<CashFlowSankeyChartProps> = ({
             );
           })}
         </svg>
+      </div>
+
+      {/* Mobile Responsive Broadsheet Cash-Flow Allocation Breakdown */}
+      <div className="lg-sankey-mobile-flow" aria-label="Monthly cash flow distribution breakdown">
+        <div className="lg-sankey-mobile-summary tabular-nums">
+          <span>GROSS MONTHLY INFLOW</span>
+          <span>
+            {formatCurrency(cashFlow.monthlyGrossIncome, 0, currency)} ({formatCurrency(cashFlow.monthlyGrossIncome * 12, 0, currency)}/yr)
+          </span>
+        </div>
+        {ribbons.map((node) => (
+          <div key={`mob-${node.id}`} className="lg-sankey-mobile-row tabular-nums">
+            <div className="lg-sankey-mobile-row__top">
+              <span className="lg-sankey-mobile-row__name">
+                <span className="lg-swatch" style={{ backgroundColor: node.tone }} aria-hidden="true" />
+                <span>{node.label}</span>
+              </span>
+              <span>
+                {formatCurrency(node.value, 0, currency)} ({node.sharePct.toFixed(0)}%)
+              </span>
+            </div>
+            <div className="lg-meter-track" aria-hidden="true">
+              <div
+                className="lg-meter-fill"
+                style={{ width: `${Math.max(3, node.sharePct)}%`, backgroundColor: node.tone }}
+              />
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Live Inspector Strip */}
