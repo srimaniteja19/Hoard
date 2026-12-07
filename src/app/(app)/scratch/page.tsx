@@ -1,25 +1,27 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
-import { Pin, LayoutGrid, Mail } from "lucide-react";
-import { AppPage } from "@/components/chrome/AppPage";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Mail, RotateCcw } from "lucide-react";
 import { AppLoading } from "@/components/chrome/AppLoading";
-import { ScratchSlab } from "@/components/scratch/ScratchSlab";
-import { ScratchFilterBar } from "@/components/scratch/ScratchFilterBar";
-import { ScratchFeed } from "@/components/scratch/ScratchFeed";
-import { ScratchSheet } from "@/components/scratch/ScratchSheet";
-import { ScratchYearWall } from "@/components/scratch/ScratchYearWall";
-import { ScratchSidePanels } from "@/components/scratch/ScratchSidePanels";
-import { ScratchWeldModal } from "@/components/scratch/ScratchWeldModal";
-import { ScratchPinnedView } from "@/components/scratch/ScratchPinnedView";
-import { ScratchSeance } from "@/components/scratch/ScratchSeance";
-import { ScratchCorkboard } from "@/components/scratch/ScratchCorkboard";
+import { AppPage } from "@/components/chrome/AppPage";
+import { ScratchCaptureBar } from "@/components/scratch/ScratchCaptureBar";
+import { ScratchPadItem } from "@/components/scratch/ScratchPadItem";
 import { ScratchPostcardModal } from "@/components/scratch/ScratchPostcardModal";
-import { ScrapRow, ScrapKind } from "@/db/schema";
-import { ScratchStats } from "@/lib/dal/scratch";
-import { CollisionCandidate, CollisionHit } from "@/lib/scratch/collision";
-import { ScratchFilters, filterScraps, isScrapPinned } from "@/lib/scratch/filters";
+import { ScratchSeance } from "@/components/scratch/ScratchSeance";
+import { ScratchSheet } from "@/components/scratch/ScratchSheet";
+import { ScratchWeldModal } from "@/components/scratch/ScratchWeldModal";
+import { ScrapKind, ScrapRow } from "@/db/schema";
+import type { ScratchStats } from "@/lib/dal/scratch";
+import type { CollisionCandidate, CollisionHit } from "@/lib/scratch/collision";
+import { extractAllTags, filterScraps, isScrapPinned, ScratchFilters } from "@/lib/scratch/filters";
+import type { InkStroke } from "@/lib/scratch/ink";
 import { getLocalTodayIso } from "@/lib/scratch/parse";
+import {
+  computeShelfHealth,
+  matchesHealthBucket,
+  type ShelfHealthBucket,
+} from "@/lib/scratch/shelfHealth";
+import { computeTallies, getOnThisDay } from "@/lib/scratch/tallies";
 import { playSound } from "@/lib/sound";
 
 function ScratchPageContent() {
@@ -28,10 +30,9 @@ function ScratchPageContent() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ msg: string; kind?: "ok" | "error" } | null>(null);
-  const [viewMode, setViewMode] = useState<"stream" | "pinned" | "logbook" | "corkboard">("stream");
-  const [railTab, setRailTab] = useState<"sheet" | "insights">("sheet");
+  const [viewMode, setViewMode] = useState<"pad" | "sheet">("pad");
+  const [healthBucket, setHealthBucket] = useState<ShelfHealthBucket>("all");
 
-  // Filters state
   const [filters, setFilters] = useState<ScratchFilters>({
     query: "",
     kind: "ALL",
@@ -40,15 +41,15 @@ function ScratchPageContent() {
     status: "all",
   });
 
-  // Weld Modal state
   const [weldTargetScrap, setWeldTargetScrap] = useState<ScrapRow | null>(null);
   const [isWeldModalOpen, setIsWeldModalOpen] = useState(false);
-
-  // Postcard modal state
   const [isPostcardModalOpen, setIsPostcardModalOpen] = useState(false);
-
-  // Séance (dig-up) banner state
   const [seanceScrap, setSeanceScrap] = useState<ScrapRow | null>(null);
+
+  const showToast = useCallback((msg: string, kind: "ok" | "error" = "ok") => {
+    setFeedback({ msg, kind });
+    setTimeout(() => setFeedback(null), 2800);
+  }, []);
 
   const fetchScraps = useCallback(async () => {
     try {
@@ -60,13 +61,12 @@ function ScratchPageContent() {
         setStats(data.stats || null);
       }
     } catch (err) {
-      console.error("Failed to load scratch data", err);
+      console.error("[Scratch] Failed to load scraps", err);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // Quietly refresh stats in the background without flashing the UI
   const refreshStats = useCallback(async () => {
     try {
       const res = await fetch("/api/scratch", { credentials: "include" });
@@ -74,7 +74,7 @@ function ScratchPageContent() {
         const data = await res.json();
         setStats(data.stats || null);
       }
-    } catch (_) {
+    } catch {
       // silent
     }
   }, []);
@@ -83,12 +83,10 @@ function ScratchPageContent() {
     void fetchScraps();
   }, [fetchScraps]);
 
-  // Séance: surface one buried scrap at most once per day
+  // Daily séance prompt
   useEffect(() => {
     const today = getLocalTodayIso();
-    const lastShown = localStorage.getItem("hoard_seance_last_shown");
-    if (lastShown === today) return;
-
+    if (localStorage.getItem("hoard_seance_last_shown") === today) return;
     (async () => {
       try {
         const res = await fetch("/api/scratch/seance", { credentials: "include" });
@@ -99,171 +97,195 @@ function ScratchPageContent() {
             localStorage.setItem("hoard_seance_last_shown", today);
           }
         }
-      } catch (err) {
-        console.error("Failed to fetch séance scrap", err);
+      } catch {
+        // silent
       }
     })();
   }, []);
 
-  const showToast = (msg: string, kind: "ok" | "error" = "ok") => {
-    setFeedback({ msg, kind });
-    setTimeout(() => setFeedback(null), 3000);
-  };
-
-  const handleFilterChange = (patch: Partial<ScratchFilters>) => {
-    setFilters((prev) => ({ ...prev, ...patch }));
-  };
-
   const handleResetFilters = () => {
-    setFilters({
-      query: "",
-      kind: "ALL",
-      tag: null,
-      date: null,
-      status: "all",
-    });
+    setFilters({ query: "", kind: "ALL", tag: null, date: null, status: "all" });
+    setHealthBucket("all");
   };
 
-  // 1. File new scrap from Slab
   const handleFileScrap = async (
     text: string,
     options?: {
       kind?: ScrapKind;
       inkSvg?: string;
-      inkStrokes?: any[];
+      inkStrokes?: InkStroke[];
       transcription?: string;
-    }
+    },
   ): Promise<boolean> => {
     if (!text.trim()) return false;
     setSubmitting(true);
     try {
-      const clientDate = getLocalTodayIso();
       const res = await fetch("/api/scratch", {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           content: text,
-          clientDate,
+          clientDate: getLocalTodayIso(),
           kind: options?.kind,
           inkSvg: options?.inkSvg,
           inkStrokes: options?.inkStrokes,
           transcription: options?.transcription,
         }),
       });
-
       if (res.ok) {
         const created: ScrapRow = await res.json();
         setScraps((prev) => [created, ...prev]);
         showToast(
           created.kind === "LOG"
-            ? "✓ Log filed to The Sheet"
+            ? "Filed to Daily Sheet"
             : created.kind === "INK"
-            ? "✓ Ink scrap filed to The Shelf"
-            : "✓ Scrap filed to The Shelf"
+              ? "Filed Ink sketch"
+              : "Filed to Legal Pad",
         );
         void refreshStats();
         return true;
       }
-      showToast("✕ Could not file scrap — please retry", "error");
+      showToast("Could not file scrap", "error");
       return false;
-    } catch (err) {
-      console.error("Failed to file scrap", err);
-      showToast("✕ Network error filing scrap", "error");
+    } catch {
+      showToast("Network error filing scrap", "error");
       return false;
     } finally {
       setSubmitting(false);
     }
   };
 
-  // 2. Update notes on a scrap
-  const handleUpdateNotes = async (id: string, notes: string) => {
+  const handleSaveEdit = async (
+    id: string,
+    patch: { content: string; notes: string },
+  ): Promise<boolean> => {
     try {
       const res = await fetch(`/api/scratch/${id}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ notes }),
+        body: JSON.stringify(patch),
       });
-
-      if (res.ok) {
-        const updated: ScrapRow = await res.json();
-        setScraps((prev) => prev.map((s) => (s.id === id ? { ...s, ...updated } : s)));
-      } else {
-        showToast("✕ Failed to save notes", "error");
+      if (!res.ok) {
+        showToast("Failed to save edit", "error");
+        return false;
       }
-    } catch (err) {
-      console.error("Failed to update notes", err);
-      showToast("✕ Network error saving notes", "error");
+      const updated: ScrapRow = await res.json();
+      setScraps((prev) => prev.map((s) => (s.id === id ? { ...s, ...updated } : s)));
+      showToast("Saved changes");
+      void refreshStats();
+      return true;
+    } catch {
+      showToast("Network error saving edit", "error");
+      return false;
     }
   };
 
-  // 2b. Sync full scrap update (e.g. inline transcription)
-  const handleUpdateScrap = (updated: ScrapRow) => {
-    setScraps((prev) => prev.map((s) => (s.id === updated.id ? { ...s, ...updated } : s)));
-    void refreshStats();
-  };
-
-  // 3. Promote to TIL
   const handlePromoteTil = async (id: string) => {
     try {
       const res = await fetch(`/api/scratch/${id}/promote-til`, {
         method: "POST",
         credentials: "include",
       });
-
       if (res.ok) {
         const { scrap, shortHash } = await res.json();
         setScraps((prev) => prev.map((s) => (s.id === id ? { ...s, ...scrap } : s)));
-        showToast(`✓ Minted as TIL #${shortHash}`);
+        showToast(`Minted as TIL #${shortHash}`);
         void refreshStats();
       }
-    } catch (err) {
-      console.error("Failed to promote to TIL", err);
+    } catch {
+      showToast("Failed to promote to TIL", "error");
     }
   };
 
-  // 4. Promote to Todo
   const handlePromoteTodo = async (id: string) => {
     try {
       const res = await fetch(`/api/scratch/${id}/promote-todo`, {
         method: "POST",
         credentials: "include",
       });
-
       if (res.ok) {
         const { scrap } = await res.json();
         setScraps((prev) => prev.map((s) => (s.id === id ? { ...s, ...scrap } : s)));
-        showToast("✓ Promoted to Todo item");
+        showToast("Promoted to /todos");
         void refreshStats();
       }
-    } catch (err) {
-      console.error("Failed to promote to Todo", err);
+    } catch {
+      showToast("Failed to promote to Todo", "error");
     }
   };
 
-  // 5. Open Weld Modal
-  const handleOpenWeldModal = (id: string) => {
+  const handleTogglePin = async (id: string) => {
     const target = scraps.find((s) => s.id === id);
-    if (target) {
-      setWeldTargetScrap(target);
-      setIsWeldModalOpen(true);
+    const wasPinned = Boolean(target?.entities?.isPinned);
+    setScraps((prev) =>
+      prev.map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              entities: {
+                ...(s.entities || {}),
+                isPinned: !wasPinned,
+                pinnedAt: !wasPinned ? new Date().toISOString() : undefined,
+              },
+            }
+          : s,
+      ),
+    );
+    showToast(!wasPinned ? "Pinned to Active Strip" : "Unpinned scrap");
+
+    try {
+      const res = await fetch(`/api/scratch/${id}/pin`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (res.ok) {
+        const updated: ScrapRow = await res.json();
+        setScraps((prev) => prev.map((s) => (s.id === id ? { ...s, ...updated } : s)));
+        void refreshStats();
+      }
+    } catch {
+      // keep optimistic
     }
   };
 
-  // 6. Direct weld from collision banner in Slab
-  const handleWeldFromSlab = (candidate: CollisionHit, currentSlabText: string) => {
-    const target = scraps.find((s) => s.id === candidate.id);
-    if (target) {
-      const mergedNotes = target.notes
-        ? `${target.notes}\n\n---\n\n${currentSlabText}`
-        : currentSlabText;
-      void handleUpdateNotes(target.id, mergedNotes);
-      showToast("✓ Welded into existing scrap notes");
+  const handleBury = async (id: string) => {
+    try {
+      const res = await fetch(`/api/scratch/${id}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (res.ok) {
+        setScraps((prev) => prev.filter((s) => s.id !== id));
+        showToast("Composted scrap");
+        void refreshStats();
+      }
+    } catch {
+      showToast("Failed to compost scrap", "error");
     }
   };
 
-  // 7. Confirm weld from modal
+  const handleBuryCompost = async (ids: string[]) => {
+    if (!ids.length) return;
+    try {
+      const res = await fetch("/api/scratch/compost", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "bury", ids }),
+      });
+      if (res.ok) {
+        setScraps((prev) => prev.filter((s) => !ids.includes(s.id)));
+        setHealthBucket("all");
+        showToast(`Composted ${ids.length} stale scraps`);
+        void refreshStats();
+      }
+    } catch {
+      showToast("Failed to compost stale scraps", "error");
+    }
+  };
+
   const handleConfirmWeld = async (sourceId: string, targetId: string) => {
     try {
       const res = await fetch(`/api/scratch/${targetId}/weld`, {
@@ -272,80 +294,28 @@ function ScratchPageContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sourceId }),
       });
-
       if (res.ok) {
         const updatedTarget: ScrapRow = await res.json();
-        setScraps((prev) =>
-          prev.map((s) => (s.id === targetId ? { ...s, ...updatedTarget } : s))
-        );
+        setScraps((prev) => prev.map((s) => (s.id === targetId ? { ...s, ...updatedTarget } : s)));
         setIsWeldModalOpen(false);
         setWeldTargetScrap(null);
-        showToast("✓ Welded scraps together");
+        showToast("Welded scraps together");
         void refreshStats();
       }
-    } catch (err) {
-      console.error("Failed to weld scraps", err);
+    } catch {
+      showToast("Failed to weld scraps", "error");
     }
   };
 
-  // 8. Bury / Soft Delete
-  const handleBury = async (id: string) => {
-    try {
-      const res = await fetch(`/api/scratch/${id}`, {
-        method: "DELETE",
-        credentials: "include",
-      });
-
-      if (res.ok) {
-        setScraps((prev) => prev.filter((s) => s.id !== id));
-        showToast("✓ Buried scrap");
-        void refreshStats();
-      }
-    } catch (err) {
-      console.error("Failed to bury scrap", err);
-    }
+  const handleWeldFromCapture = (candidate: CollisionHit, currentText: string) => {
+    const target = scraps.find((s) => s.id === candidate.id);
+    if (!target) return;
+    const mergedNotes = target.notes
+      ? `${target.notes}\n\n---\n\n${currentText}`
+      : currentText;
+    void handleSaveEdit(target.id, { content: target.content, notes: mergedNotes });
   };
 
-  // 9. Bulk bury compost items
-  const handleBuryCompost = async (ids: string[]) => {
-    try {
-      const res = await fetch("/api/scratch/compost", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "bury", ids }),
-      });
-
-      if (res.ok) {
-        setScraps((prev) => prev.filter((s) => !ids.includes(s.id)));
-        showToast(`✓ Buried ${ids.length} items`);
-        void refreshStats();
-      }
-    } catch (err) {
-      console.error("Failed to bury compost", err);
-    }
-  };
-
-  // 10. Bulk keep compost items
-  const handleKeepCompost = async (ids: string[]) => {
-    try {
-      const res = await fetch("/api/scratch/compost", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "keep", ids }),
-      });
-
-      if (res.ok) {
-        showToast("✓ Marked items kept");
-        void refreshStats();
-      }
-    } catch (err) {
-      console.error("Failed to keep compost", err);
-    }
-  };
-
-  // 10b. Restore a dug-up (séance) scrap back to the Shelf
   const handleRestoreSeance = async (id: string) => {
     try {
       const res = await fetch("/api/scratch/compost", {
@@ -354,397 +324,359 @@ function ScratchPageContent() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "keep", ids: [id] }),
       });
-
       if (res.ok) {
         setSeanceScrap(null);
-        showToast("✓ Restored to the Shelf");
+        showToast("Restored to Open Pad");
         void fetchScraps();
-        void refreshStats();
       }
-    } catch (err) {
-      console.error("Failed to restore séance scrap", err);
+    } catch {
+      // silent
     }
   };
 
-  // 11. Scroll to question scrap
-  const handleSelectQuestion = (scrapId: string) => {
-    if (viewMode !== "stream") setViewMode("stream");
-    const scrollAndPulse = () => {
-      const el = document.getElementById(`scrap-${scrapId}`);
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
-        el.classList.add("is-highlighted");
-        setTimeout(() => el.classList.remove("is-highlighted"), 2000);
-      }
-    };
-
-    const el = document.getElementById(`scrap-${scrapId}`);
-    if (el) {
-      scrollAndPulse();
-    } else {
-      // If active filters are hiding this question, reset them and scroll after render
-      handleResetFilters();
-      setTimeout(scrollAndPulse, 60);
-    }
-  };
-
-  // 12. Toggle Pin status
-  const handleTogglePin = async (id: string) => {
-    try {
-      const target = scraps.find((s) => s.id === id);
-      const isCurrentlyPinned = Boolean(target?.entities?.isPinned);
-
-      // Optimistic update
-      setScraps((prev) =>
-        prev.map((s) =>
-          s.id === id
-            ? {
-                ...s,
-                entities: {
-                  ...(s.entities || {}),
-                  isPinned: !isCurrentlyPinned,
-                  pinnedAt: !isCurrentlyPinned ? new Date().toISOString() : undefined,
-                },
-              }
-            : s
-        )
-      );
-      showToast(!isCurrentlyPinned ? "📌 Pinned note to Pinboard" : "✓ Unpinned note");
-
-      const res = await fetch(`/api/scratch/${id}/pin`, {
-        method: "POST",
-        credentials: "include",
-      });
-
-      if (res.ok) {
-        const updated: ScrapRow = await res.json();
-        setScraps((prev) => prev.map((s) => (s.id === id ? { ...s, ...updated } : s)));
-        void refreshStats();
-      }
-    } catch (err) {
-      console.error("Failed to toggle pin", err);
-    }
-  };
-
-  // 13. Persist a scrap's dragged corkboard position
-  const handleUpdatePosition = async (id: string, x: number, y: number) => {
-    // Optimistic — the corkboard component already updates its own local
-    // position state on drag, so this just needs to persist silently.
-    try {
-      const res = await fetch(`/api/scratch/${id}`, {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ entities: { boardX: x, boardY: y } }),
-      });
-
-      if (res.ok) {
-        const updated: ScrapRow = await res.json();
-        setScraps((prev) => prev.map((s) => (s.id === id ? { ...s, ...updated } : s)));
-      }
-    } catch (err) {
-      console.error("Failed to save corkboard position", err);
-    }
-  };
-
-  const pinnedCount = useMemo(() => scraps.filter(isScrapPinned).length, [scraps]);
-
-  const collisionCandidates: CollisionCandidate[] = useMemo(() => {
-    return scraps.map((s) => ({
-      id: s.id,
-      content: s.content,
-      createdAt: s.createdAt,
-    }));
-  }, [scraps]);
-
-  // Split into Shelf (non-LOG) and Sheet (LOG) scraps
   const shelfScraps = useMemo(() => scraps.filter((s) => s.kind !== "LOG"), [scraps]);
   const sheetScraps = useMemo(() => scraps.filter((s) => s.kind === "LOG"), [scraps]);
+  const health = useMemo(() => computeShelfHealth(scraps), [scraps]);
+  const allTags = useMemo(() => extractAllTags(scraps), [scraps]);
+  const tallies = useMemo(() => computeTallies(scraps), [scraps]);
+  const onThisDayItems = useMemo(() => getOnThisDay(scraps), [scraps]);
 
-  // Apply filters
-  const filteredShelfScraps = useMemo(() => {
-    return filterScraps(shelfScraps, filters);
-  }, [shelfScraps, filters]);
+  const collisionCandidates: CollisionCandidate[] = useMemo(
+    () => scraps.map((s) => ({ id: s.id, content: s.content, createdAt: s.createdAt })),
+    [scraps],
+  );
 
-  const filteredSheetScraps = useMemo(() => {
-    return filterScraps(sheetScraps, filters);
-  }, [sheetScraps, filters]);
+  const filteredShelf = useMemo(() => {
+    const base = filterScraps(shelfScraps, filters);
+    if (healthBucket === "all") return base;
+    return base.filter((s) => matchesHealthBucket(s, healthBucket));
+  }, [shelfScraps, filters, healthBucket]);
+
+  const filteredSheet = useMemo(() => filterScraps(sheetScraps, filters), [sheetScraps, filters]);
+
+  const pinnedItems = useMemo(() => filteredShelf.filter(isScrapPinned), [filteredShelf]);
+  const padItems = useMemo(
+    () => filteredShelf.filter((s) => !isScrapPinned(s)),
+    [filteredShelf],
+  );
 
   const hasActiveFilters =
-    !!filters.query ||
-    (filters.kind && filters.kind !== "ALL") ||
-    !!filters.tag ||
-    !!filters.date ||
-    (filters.status && filters.status !== "all");
+    Boolean(filters.query) ||
+    Boolean(filters.kind && filters.kind !== "ALL") ||
+    Boolean(filters.tag) ||
+    Boolean(filters.date) ||
+    healthBucket !== "all";
 
   return (
-    <AppPage width="wide">
-      <div className="scratch-page-root">
-        <div className="scratch-wrap">
-          {/* ── TOP HEADER & VIEW SWITCHER ── */}
-          <div className="top">
-            <div>
-              <h1>Scratch</h1>
-              <div className="sub">
-                The Sheet holds what happened — closed on arrival, filed to its day. The Shelf holds what&apos;s open until it promotes, resolves, or composts.
+    <AppPage variant="flush">
+      <div className="sc-scroll-view">
+        <div className="sc-shell">
+          {/* Masthead & Mode Tabs */}
+          <header className="sc-topbar">
+            <div className="sc-topbar-left">
+              <h1 className="sc-title">Scratch</h1>
+              <div className="sc-tabs" role="tablist" aria-label="Scratch workspace view">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === "pad"}
+                  className={`sc-tab${viewMode === "pad" ? " is-active" : ""}`}
+                  onClick={() => {
+                    playSound.click();
+                    setViewMode("pad");
+                  }}
+                >
+                  Open Pad ({shelfScraps.length})
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === "sheet"}
+                  className={`sc-tab${viewMode === "sheet" ? " is-active" : ""}`}
+                  onClick={() => {
+                    playSound.click();
+                    setViewMode("sheet");
+                  }}
+                >
+                  Daily Sheet ({sheetScraps.length})
+                </button>
               </div>
             </div>
-            <div className="views" id="views">
-              <button
-                type="button"
-                data-v="stream"
-                aria-pressed={viewMode === "stream"}
-                onClick={() => {
-                  playSound.click();
-                  setViewMode("stream");
-                }}
-              >
-                STREAM
-              </button>
-              <button
-                type="button"
-                data-v="pinned"
-                aria-pressed={viewMode === "pinned"}
-                onClick={() => {
-                  playSound.click();
-                  setViewMode("pinned");
-                }}
-                className={pinnedCount > 0 ? "has-pinned-items" : ""}
-                title="Dedicated Pinned Notes Pinboard"
-              >
-                <Pin size={12} strokeWidth={2.3} aria-hidden="true" />
-                PINNED {pinnedCount > 0 ? `(${pinnedCount})` : ""}
-              </button>
-              <button
-                type="button"
-                data-v="logbook"
-                aria-pressed={viewMode === "logbook"}
-                onClick={() => {
-                  playSound.click();
-                  setViewMode("logbook");
-                }}
-              >
-                LOGBOOK
-              </button>
-              <button
-                type="button"
-                data-v="corkboard"
-                aria-pressed={viewMode === "corkboard"}
-                onClick={() => {
-                  playSound.click();
-                  setViewMode("corkboard");
-                }}
-              >
-                <LayoutGrid size={12} strokeWidth={2.3} aria-hidden="true" />
-                CORKBOARD
-              </button>
+
+            <div className="sc-topbar-acts">
+              {hasActiveFilters && (
+                <button type="button" className="sc-btn-mini" onClick={handleResetFilters}>
+                  <RotateCcw size={11} aria-hidden="true" />
+                  <span>Reset</span>
+                </button>
+              )}
+              {viewMode === "sheet" && (
+                <button
+                  type="button"
+                  className="sc-btn-mini sc-btn-mini--primary"
+                  onClick={() => {
+                    playSound.click();
+                    setIsPostcardModalOpen(true);
+                  }}
+                >
+                  <Mail size={12} aria-hidden="true" />
+                  <span>Week Postcard</span>
+                </button>
+              )}
             </div>
-          </div>
+          </header>
 
-          {/* ── TOAST NOTIFICATION ── */}
-          {feedback && (
-            <div
-              role="status"
-              aria-live="polite"
-              className={`scratch-toast${feedback.kind === "error" ? " is-error" : ""}`}
-            >
-              {feedback.msg}
-            </div>
-          )}
+          {viewMode === "pad" ? (
+            <>
+              {/* Slim Shelf-Health Bar (Fresh / Aging / Stale + 1-click Compost Stale) */}
+              {health.totalOpen > 0 && (
+                <section className="sc-health" aria-label="Open shelf health">
+                  <div className="sc-health-head">
+                    <div className="sc-health-buckets">
+                      <button
+                        type="button"
+                        className={`sc-health-btn${healthBucket === "fresh" ? " is-active" : ""}`}
+                        onClick={() =>
+                          setHealthBucket((b) => (b === "fresh" ? "all" : "fresh"))
+                        }
+                      >
+                        <span className="sc-dot sc-dot--fresh" aria-hidden="true" />
+                        <span>{health.freshCount} Fresh (&lt;14d)</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`sc-health-btn${healthBucket === "aging" ? " is-active" : ""}`}
+                        onClick={() =>
+                          setHealthBucket((b) => (b === "aging" ? "all" : "aging"))
+                        }
+                      >
+                        <span className="sc-dot sc-dot--aging" aria-hidden="true" />
+                        <span>{health.agingCount} Aging (14–29d)</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`sc-health-btn${healthBucket === "stale" ? " is-active" : ""}`}
+                        onClick={() =>
+                          setHealthBucket((b) => (b === "stale" ? "all" : "stale"))
+                        }
+                      >
+                        <span className="sc-dot sc-dot--stale" aria-hidden="true" />
+                        <span>{health.staleCount} Stale (30d+)</span>
+                      </button>
+                    </div>
 
-          {/* ── THE SLAB (CAPTURE BAR) ── */}
-          <ScratchSlab
-            onFile={handleFileScrap}
-            existingScraps={collisionCandidates}
-            onWeldCandidate={handleWeldFromSlab}
-            submitting={submitting}
-          />
-
-          {/* ── FILTER, SEARCH & CATEGORY BAR ── */}
-          <ScratchFilterBar
-            scraps={scraps}
-            totalCount={scraps.length}
-            filteredCount={filteredShelfScraps.length + filteredSheetScraps.length}
-            filters={filters}
-            onFilterChange={handleFilterChange}
-            onResetFilters={handleResetFilters}
-          />
-
-          {/* ── MAIN CONTENT (STREAM OR LOGBOOK) ── */}
-          {loading ? (
-            <div
-              style={{
-                padding: "48px 16px",
-                textAlign: "center",
-                fontFamily: "var(--mono)",
-                fontSize: "13px",
-                fontWeight: 800,
-              }}
-            >
-              LOADING SCRATCH MEMORY...
-            </div>
-          ) : viewMode === "stream" ? (
-            /* ═══ STREAM VIEW: 2-COLUMN EDITORIAL WORKSPACE (SHELF + TABBED RAIL) ═══ */
-            <div className="stream" id="streamView">
-              {/* THE SHELF */}
-              <div className="stream__main">
-                {seanceScrap && (
-                  <ScratchSeance
-                    scrap={seanceScrap}
-                    onRestore={handleRestoreSeance}
-                    onDismiss={() => setSeanceScrap(null)}
-                  />
-                )}
-                <div className="zone">
-                  <div className="zone__head">
-                    <b>The Shelf</b>
-                    <i>{shelfScraps.length} open</i>
-                    <span className="zone__bar" />
-                  </div>
-                </div>
-                <ScratchFeed
-                  scraps={filteredShelfScraps}
-                  hasActiveFilters={hasActiveFilters}
-                  onResetFilters={handleResetFilters}
-                  onUpdateNotes={handleUpdateNotes}
-                  onUpdateScrap={handleUpdateScrap}
-                  onPromoteTil={handlePromoteTil}
-                  onPromoteTodo={handlePromoteTodo}
-                  onWeld={handleOpenWeldModal}
-                  onBury={handleBury}
-                  onTogglePin={handleTogglePin}
-                />
-              </div>
-
-              {/* TABBED RIGHT RAIL: TODAY'S SHEET / INDEX & INSIGHTS */}
-              <div className="scratch-rail">
-                <div className="scratch-rail__tabs" role="tablist" aria-label="Workspace rail">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={railTab === "sheet"}
-                    className={`scratch-rail__tab${railTab === "sheet" ? " is-active" : ""}`}
-                    onClick={() => {
-                      playSound.click();
-                      setRailTab("sheet");
-                    }}
-                  >
-                    Today&apos;s Sheet
-                    <span className="scratch-rail__count">{sheetScraps.length}</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={railTab === "insights"}
-                    className={`scratch-rail__tab${railTab === "insights" ? " is-active" : ""}`}
-                    onClick={() => {
-                      playSound.click();
-                      setRailTab("insights");
-                    }}
-                  >
-                    Index &amp; Insights
-                    {(stats?.openQuestionItems.length ?? 0) > 0 && (
-                      <span className="scratch-rail__count">
-                        {stats?.openQuestionItems.length}
-                      </span>
+                    {health.staleCount > 0 && (
+                      <button
+                        type="button"
+                        className="sc-btn-mini"
+                        onClick={() => void handleBuryCompost(health.staleIds)}
+                      >
+                        Compost Stale ({health.staleCount})
+                      </button>
                     )}
-                  </button>
-                </div>
+                  </div>
 
-                {railTab === "sheet" ? (
-                  <div className="rail">
-                    <ScratchSheet
-                      scraps={filteredSheetScraps}
-                      isRail={true}
-                      onTagClick={(tag) => handleFilterChange({ tag })}
+                  <div className="sc-health-track" aria-hidden="true">
+                    <div
+                      className="sc-health-seg sc-health-seg--fresh"
+                      style={{ width: `${health.freshPct}%` }}
+                    />
+                    <div
+                      className="sc-health-seg sc-health-seg--aging"
+                      style={{ width: `${health.agingPct}%` }}
+                    />
+                    <div
+                      className="sc-health-seg sc-health-seg--stale"
+                      style={{ width: `${health.stalePct}%` }}
                     />
                   </div>
-                ) : (
-                  <ScratchSidePanels
-                    scraps={scraps}
-                    stats={stats}
-                    mode="stream"
-                    selectedTag={filters.tag || null}
-                    onSelectTag={(tag) => handleFilterChange({ tag })}
-                    onSelectQuestion={handleSelectQuestion}
-                    onBuryCompost={handleBuryCompost}
-                    onKeepCompost={handleKeepCompost}
-                  />
-                )}
-              </div>
-            </div>
-          ) : viewMode === "pinned" ? (
-            /* ═══ PINNED VIEW: DEDICATED PINBOARD & DOCKET ═══ */
-            <ScratchPinnedView
-              scraps={scraps}
-              onUpdateNotes={handleUpdateNotes}
-              onPromoteTil={handlePromoteTil}
-              onPromoteTodo={handlePromoteTodo}
-              onWeld={handleOpenWeldModal}
-              onBury={handleBury}
-              onTogglePin={handleTogglePin}
-            />
-          ) : viewMode === "corkboard" ? (
-            /* ═══ CORKBOARD VIEW: PINNED SCRAPS ON A DRAGGABLE CANVAS ═══ */
-            <ScratchCorkboard
-              scraps={scraps}
-              onUpdateNotes={handleUpdateNotes}
-              onPromoteTil={handlePromoteTil}
-              onTogglePin={handleTogglePin}
-              onUpdatePosition={handleUpdatePosition}
-            />
-          ) : (
-            /* ═══ LOGBOOK VIEW: YEAR WALL + FULL SHEET + LOGBOOK SIDE PANELS ═══ */
-            <div className="logbook on" id="logbookView">
-              <ScratchYearWall
-                scraps={scraps}
-                onSelectDate={(date) => handleFilterChange({ date })}
+                </section>
+              )}
+
+              {/* Compact Capture & 1-Row Filter Frame */}
+              <ScratchCaptureBar
+                onFile={handleFileScrap}
+                existingScraps={collisionCandidates}
+                onWeldCandidate={handleWeldFromCapture}
+                submitting={submitting}
+                query={filters.query}
+                onQueryChange={(q) => setFilters((prev) => ({ ...prev, query: q }))}
+                kindFilter={filters.kind || "ALL"}
+                onKindFilterChange={(kind) => setFilters((prev) => ({ ...prev, kind }))}
+                tags={allTags}
+                selectedTag={filters.tag || null}
+                onTagChange={(tag) => setFilters((prev) => ({ ...prev, tag }))}
               />
 
-              <button
-                type="button"
-                className="scratch-postcard-btn"
-                onClick={() => {
-                  playSound.click();
-                  setIsPostcardModalOpen(true);
-                }}
-              >
-                <Mail size={13} strokeWidth={2.2} aria-hidden="true" />
-                THIS WEEK&apos;S POSTCARD
-              </button>
-
-              <div className="lb">
-                <div>
-                  <div className="zone">
-                    <div className="zone__head">
-                      <b>The Sheet</b>
-                      <i>{sheetScraps.length} TOTAL LOGGED</i>
-                      <span className="zone__bar" />
-                    </div>
-                  </div>
-                  <ScratchSheet
-                    scraps={filteredSheetScraps}
-                    isRail={false}
-                    onTagClick={(tag) => handleFilterChange({ tag })}
-                  />
-                </div>
-
-                <ScratchSidePanels
-                  scraps={scraps}
-                  stats={stats}
-                  mode="logbook"
-                  selectedTag={filters.tag || null}
-                  onSelectTag={(tag) => handleFilterChange({ tag })}
-                  onSelectQuestion={handleSelectQuestion}
-                  onBuryCompost={handleBuryCompost}
-                  onKeepCompost={handleKeepCompost}
+              {seanceScrap && (
+                <ScratchSeance
+                  scrap={seanceScrap}
+                  onRestore={handleRestoreSeance}
+                  onDismiss={() => setSeanceScrap(null)}
                 />
+              )}
+
+              {loading ? (
+                <div className="sc-pad-frame">
+                  <div className="sc-empty">Loading scratch memory…</div>
+                </div>
+              ) : (
+                <>
+                  {/* Horizontal Pinned Active Strip */}
+                  {pinnedItems.length > 0 && (
+                    <div>
+                      <div className="sc-section-label">
+                        <span>Pinned Active Strip ({pinnedItems.length})</span>
+                      </div>
+                      <div className="sc-pinned-grid">
+                        {pinnedItems.map((scrap) => (
+                          <ScratchPadItem
+                            key={scrap.id}
+                            scrap={scrap}
+                            variant="pinned"
+                            onSaveEdit={handleSaveEdit}
+                            onTogglePin={handleTogglePin}
+                            onPromoteTil={handlePromoteTil}
+                            onPromoteTodo={handlePromoteTodo}
+                            onWeld={(id) => {
+                              const t = scraps.find((s) => s.id === id);
+                              if (t) {
+                                setWeldTargetScrap(t);
+                                setIsWeldModalOpen(true);
+                              }
+                            }}
+                            onBury={handleBury}
+                            onTagClick={(tag) => setFilters((prev) => ({ ...prev, tag }))}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Dense Ruled Legal Pad Stream */}
+                  <section className="sc-pad-frame" aria-label="Open legal pad stream">
+                    <div className="sc-pad-head">
+                      <span>Open Legal Pad</span>
+                      <span>{padItems.length} open</span>
+                    </div>
+
+                    {padItems.length === 0 ? (
+                      <div className="sc-empty">
+                        {hasActiveFilters
+                          ? "No scraps match the active filters."
+                          : "Pad is clear — type or sketch above to capture a thought."}
+                      </div>
+                    ) : (
+                      <div className="sc-pad-list">
+                        {padItems.map((scrap) => (
+                          <ScratchPadItem
+                            key={scrap.id}
+                            scrap={scrap}
+                            variant="row"
+                            onSaveEdit={handleSaveEdit}
+                            onTogglePin={handleTogglePin}
+                            onPromoteTil={handlePromoteTil}
+                            onPromoteTodo={handlePromoteTodo}
+                            onWeld={(id) => {
+                              const t = scraps.find((s) => s.id === id);
+                              if (t) {
+                                setWeldTargetScrap(t);
+                                setIsWeldModalOpen(true);
+                              }
+                            }}
+                            onBury={handleBury}
+                            onTagClick={(tag) => setFilters((prev) => ({ ...prev, tag }))}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <ScratchCaptureBar
+                onFile={handleFileScrap}
+                existingScraps={collisionCandidates}
+                onWeldCandidate={handleWeldFromCapture}
+                submitting={submitting}
+                query={filters.query}
+                onQueryChange={(q) => setFilters((prev) => ({ ...prev, query: q }))}
+                kindFilter={filters.kind || "ALL"}
+                onKindFilterChange={(kind) => setFilters((prev) => ({ ...prev, kind }))}
+                tags={allTags}
+                selectedTag={filters.tag || null}
+                onTagChange={(tag) => setFilters((prev) => ({ ...prev, tag }))}
+              />
+
+              <div className="sc-sheet-grid">
+                <section className="sc-sheet-frame" aria-label="Daily activity sheet">
+                  <div className="sc-sheet-head">
+                    <span>The Daily Sheet</span>
+                    <span>{filteredSheet.length} logged</span>
+                  </div>
+                  <div style={{ padding: "12px 14px" }}>
+                    <ScratchSheet
+                      scraps={filteredSheet}
+                      isRail={false}
+                      onTagClick={(tag) => setFilters((prev) => ({ ...prev, tag }))}
+                    />
+                  </div>
+                </section>
+
+                <aside className="sc-sheet-side">
+                  <div className="sc-sheet-frame">
+                    <div className="sc-sheet-head" style={{ background: "var(--sc-plate-mint)" }}>
+                      <span>Year Tallies</span>
+                      <span>{new Date().getFullYear()}</span>
+                    </div>
+                    {tallies.length === 0 ? (
+                      <div className="sc-empty" style={{ padding: 14, fontSize: 12 }}>
+                        Log walks, films, books, or coffee to build tallies automatically.
+                      </div>
+                    ) : (
+                      tallies.map((t) => (
+                        <div key={t.key} className="sc-tally-row">
+                          <span>{t.label}</span>
+                          <span style={{ fontFamily: "var(--mono)", fontWeight: 700 }}>
+                            {t.count}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {onThisDayItems.length > 0 && (
+                    <div className="sc-sheet-frame">
+                      <div className="sc-sheet-head" style={{ background: "var(--sc-plate-cyan)" }}>
+                        <span>On This Day</span>
+                        <span>{onThisDayItems.length}</span>
+                      </div>
+                      {onThisDayItems.map((item) => (
+                        <div key={item.id} className="sc-tally-row">
+                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {item.title}
+                          </span>
+                          <span style={{ fontFamily: "var(--mono)", fontSize: 11, color: "var(--sc-muted)" }}>
+                            {item.dateStr}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </aside>
               </div>
-            </div>
+            </>
           )}
         </div>
 
-        {/* ── WELD MODAL ── */}
+        {feedback && (
+          <div role="status" aria-live="polite" className="sc-toast">
+            {feedback.msg}
+          </div>
+        )}
+
         <ScratchWeldModal
           isOpen={isWeldModalOpen}
           targetScrap={weldTargetScrap}
@@ -753,7 +685,6 @@ function ScratchPageContent() {
           onConfirmWeld={handleConfirmWeld}
         />
 
-        {/* ── POSTCARD MODAL ── */}
         <ScratchPostcardModal
           isOpen={isPostcardModalOpen}
           onClose={() => setIsPostcardModalOpen(false)}
@@ -765,7 +696,7 @@ function ScratchPageContent() {
 
 export default function ScratchPage() {
   return (
-    <Suspense fallback={<AppLoading label="LOADING SCRATCH PAGE..." />}>
+    <Suspense fallback={<AppLoading label="LOADING SCRATCH..." />}>
       <ScratchPageContent />
     </Suspense>
   );
