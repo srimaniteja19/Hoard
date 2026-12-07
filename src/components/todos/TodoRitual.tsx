@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { Check, ChevronDown, ChevronRight, Trash2, X } from "lucide-react";
 import { Todo } from "@/lib/todos/types";
 import { SeriesStats } from "@/lib/todos/sections";
 import { localTimeValue, remindIsoFromLocal } from "@/lib/todos/remind";
@@ -54,57 +56,37 @@ export function TodoRitual({
   onSubmitActualTime: (minutes: number) => void;
   onDismissActualTimePrompt: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const done = todo.state === "DONE";
   const upcoming = !done && selected > today;
   const run = seriesStats?.run ?? 0;
-  const filed = seriesStats?.done ?? 0;
-  const missed = seriesStats?.missed ?? 0;
-  const serial = todo.id.replace(/[^a-z0-9]/gi, "").slice(-4).toUpperCase() || "0000";
-  const status = upcoming ? "Due this day" : done ? "Filed" : run ? `${run}-day run` : "New loop";
 
   return (
-    <article
-      className={[
-        "todo-ritual",
-        `is-${todo.energy.toLowerCase()}`,
-        done ? "is-done" : "",
-        upcoming ? "is-due" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    >
-      <header className="todo-ritual-kicker">
-        <span>Loop pass</span>
-        <span>No. {serial}</span>
-        <span>{ritualLabel(todo.recurrenceRule)}</span>
-        <b>{status}</b>
-      </header>
-
-      <div className="todo-ritual-body">
-        <div className="todo-ritual-count" aria-hidden="true">
-          <b>{run || "0"}</b>
-          <i>run</i>
-        </div>
+    <article className={`td-row ${done ? "is-done" : ""} ${expanded || showActualTimePrompt ? "is-expanded" : ""}`}>
+      <div className="td-row-main">
         <button
           type="button"
-          className={done ? "todo-ritual-check is-on" : "todo-ritual-check"}
+          className={`td-check ${done ? "is-on" : ""}`}
           role="checkbox"
           aria-checked={done}
           aria-label={
             upcoming
               ? `${todo.title} is due ${selected}. Check it off on that day.`
               : done
-                ? `Reopen ${todo.title}`
-                : `Complete ${todo.title}`
+              ? `Reopen ${todo.title}`
+              : `Complete ${todo.title}`
           }
           disabled={upcoming}
           onClick={onToggleDone}
         >
-          {done ? "✓" : ""}
+          {done ? <Check size={12} strokeWidth={2.6} aria-hidden="true" /> : null}
         </button>
-        <div className="todo-ritual-copy">
+
+        <span className="td-dot td-dot--ritual" title="Ritual" aria-hidden="true" />
+
+        <div className="td-row-content">
           {isEditing ? (
-            <div className="todo-slip-edit">
+            <div className="td-row-edit">
               <input
                 type="text"
                 value={editTitle}
@@ -133,17 +115,17 @@ export function TodoRitual({
                   }
                 }}
               />
-              <button type="button" onClick={() => onSaveEdit("future")}>
+              <button type="button" className="td-btn td-btn--sm td-btn--primary" onClick={() => onSaveEdit("future")}>
                 Save
               </button>
-              <button type="button" onClick={onCancelEdit}>
+              <button type="button" className="td-btn td-btn--sm" onClick={onCancelEdit}>
                 Cancel
               </button>
             </div>
           ) : (
             <>
               <p
-                className="todo-ritual-title"
+                className="td-row-title"
                 tabIndex={0}
                 onClick={onStartEdit}
                 onKeyDown={(event) => {
@@ -155,95 +137,122 @@ export function TodoRitual({
               >
                 {todo.title}
               </p>
-              {todo.note ? <p className="todo-slip-blurb">{todo.note}</p> : null}
+              <span className="td-row-badge tabular-nums">
+                {ritualLabel(todo.recurrenceRule)} · {run}d run
+              </span>
             </>
           )}
-          <p className="todo-ritual-run">
-            {todo.energy.toLowerCase()}
-            {filed ? ` · ${filed} filed` : " · first pass"}
-            {missed ? ` · ${missed} missed` : ""}
-          </p>
         </div>
-        <span className="todo-ritual-stamp">
-          <b>{ritualLabel(todo.recurrenceRule)}</b>
-          <i>{todo.estimatedMinutes}m</i>
-        </span>
-      </div>
 
-      {showActualTimePrompt ? (
-        <div className="todo-slip-prompt">
-          How long? est. {todo.estimatedMinutes}m
-          <button type="button" onClick={() => onSubmitActualTime(Math.max(1, Math.round(todo.estimatedMinutes / 2)))}>
-            Half
-          </button>
-          <button type="button" onClick={() => onSubmitActualTime(todo.estimatedMinutes)}>
-            Same
-          </button>
-          <button type="button" onClick={() => onSubmitActualTime(todo.estimatedMinutes * 2)}>
-            Double
-          </button>
-          <input
-            type="number"
-            min={1}
-            placeholder="min"
-            value={actualTimeCustomValue}
-            onChange={(event) => onActualTimeCustomChange(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                onSubmitActualTime(Number(actualTimeCustomValue));
-              }
-            }}
-          />
-          <button type="button" onClick={onDismissActualTimePrompt} aria-label="Dismiss">
-            ×
-          </button>
+        <div className="td-row-meta">
+          <div className="td-ritual-dots" role="navigation" aria-label="This week's loop">
+            {marks.map((cell, index) => (
+              <button
+                key={cell.date}
+                type="button"
+                className={`td-ritual-dot ${
+                  cell.mark === "done" ? "is-done" : cell.mark === "miss" ? "is-miss" : ""
+                } ${cell.date === selected ? "is-on" : ""}`}
+                onClick={() => onSelectDay(cell.date)}
+                aria-label={cell.date}
+                aria-current={cell.date === today ? "date" : undefined}
+                disabled={cell.mark === "off"}
+                title={cell.date}
+              >
+                {WEEKDAYS[index]}
+              </button>
+            ))}
+          </div>
+
+          <div className="td-row-actions">
+            <button
+              type="button"
+              className="td-row-act-btn"
+              onClick={() => setExpanded((prev) => !prev)}
+              aria-expanded={expanded}
+              title="Reminder & remove"
+            >
+              {expanded ? (
+                <ChevronDown size={11} strokeWidth={2.2} />
+              ) : (
+                <ChevronRight size={11} strokeWidth={2.2} />
+              )}
+            </button>
+          </div>
+
+          <span className="td-row-mins tabular-nums">{todo.estimatedMinutes}m</span>
         </div>
-      ) : null}
-
-      <div className="todo-ritual-perf" aria-hidden="true" />
-
-      <div className="todo-ritual-loop" role="navigation" aria-label="This week's loop">
-        {marks.map((cell, index) => (
-          <button
-            key={cell.date}
-            type="button"
-            className={[
-              "todo-ritual-bead",
-              `is-${cell.mark}`,
-              cell.date === today ? "is-today" : "",
-              cell.date === selected ? "is-on" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            onClick={() => onSelectDay(cell.date)}
-            aria-label={cell.date}
-            aria-current={cell.date === today ? "date" : undefined}
-            disabled={cell.mark === "off"}
-          >
-            <span>{WEEKDAYS[index]}</span>
-            <b>{Number(cell.date.slice(-2))}</b>
-          </button>
-        ))}
       </div>
 
-      <div className="todo-ritual-rail">
-        <label>
-          <span>At</span>
-          <input
-            type="time"
-            value={localTimeValue(todo.remindAt)}
-            onChange={(event) =>
-              onSetRemindAt(event.target.value ? remindIsoFromLocal(todo.dueDate ?? today, event.target.value) : null)
-            }
-          />
-        </label>
-        {todo.state === "OPEN" ? (
-          <button type="button" className="is-drop" onClick={onDelete}>
-            Drop
-          </button>
-        ) : null}
-      </div>
+      {(showActualTimePrompt || expanded) && (
+        <div className="td-row-drawer">
+          {showActualTimePrompt ? (
+            <div className="td-prompt-bar">
+              <span>How long? (est. {todo.estimatedMinutes}m)</span>
+              <button
+                type="button"
+                className="td-btn td-btn--sm"
+                onClick={() => onSubmitActualTime(Math.max(1, Math.round(todo.estimatedMinutes / 2)))}
+              >
+                Half
+              </button>
+              <button
+                type="button"
+                className="td-btn td-btn--sm"
+                onClick={() => onSubmitActualTime(todo.estimatedMinutes)}
+              >
+                Same
+              </button>
+              <button
+                type="button"
+                className="td-btn td-btn--sm"
+                onClick={() => onSubmitActualTime(todo.estimatedMinutes * 2)}
+              >
+                Double
+              </button>
+              <input
+                type="number"
+                min={1}
+                placeholder="min"
+                value={actualTimeCustomValue}
+                onChange={(event) => onActualTimeCustomChange(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    onSubmitActualTime(Number(actualTimeCustomValue));
+                  }
+                }}
+              />
+              <button type="button" className="td-row-act-btn" onClick={onDismissActualTimePrompt} aria-label="Dismiss">
+                <X size={11} strokeWidth={2.2} />
+              </button>
+            </div>
+          ) : null}
+
+          {expanded && (
+            <div className="td-row-controls">
+              <label>
+                Remind{" "}
+                <input
+                  type="time"
+                  value={localTimeValue(todo.remindAt)}
+                  onChange={(event) =>
+                    onSetRemindAt(
+                      event.target.value ? remindIsoFromLocal(todo.dueDate ?? today, event.target.value) : null
+                    )
+                  }
+                />
+              </label>
+              {todo.state === "OPEN" ? (
+                <button type="button" className="td-row-act-btn" onClick={onDelete}>
+                  <Trash2 size={11} strokeWidth={2.2} aria-hidden="true" />
+                  Drop Ritual
+                </button>
+              ) : null}
+            </div>
+          )}
+        </div>
+      )}
     </article>
   );
 }

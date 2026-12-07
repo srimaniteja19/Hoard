@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { ArrowRight, Check, X } from "lucide-react";
 import { PlaybookRunRow, PlaybookRunStep } from "@/db/schema";
 import { isStepLocked } from "@/lib/todos/playbooks";
 import { playSound } from "@/lib/sound";
@@ -26,176 +27,100 @@ export const TodoRunPass: React.FC<TodoRunPassProps> = ({
   const doneCount = doneList.filter(Boolean).length;
   const nextIncomplete = doneList.indexOf(false);
   const isAllDone = doneCount === total;
-  const currentStep = nextIncomplete > -1 ? steps[nextIncomplete] : null;
-
-  const colorVar = `var(--todo-${run.color || "violet"})`;
 
   const renderVarText = (text: string) => {
     const parts = text.split(/(<var>.*?<\/var>|\{\{.*?\}\})/g);
     return parts.map((part, i) => {
       if (part.startsWith("<var>") && part.endsWith("</var>")) {
-        const val = part.replace(/<\/?var>/g, "");
-        return <var key={i}>{val}</var>;
+        return <var key={i}>{part.replace(/<\/?var>/g, "")}</var>;
       }
       if (part.startsWith("{{") && part.endsWith("}}")) {
         const k = part.slice(2, -2);
-        const val = run.vars?.[k] || k;
-        return <var key={i}>{val}</var>;
+        return <var key={i}>{run.vars?.[k] || k}</var>;
       }
       return part;
     });
   };
 
   return (
-    <div className="pass" style={{ ["--pc" as any]: colorVar }}>
-      {/* ── HEADER ── */}
-      <div className="pass__h">
-        <span>
-          RUN PASS · NO. {run.runNumber} · {run.mode}
-        </span>
-        <span className="r">
-          STEP {doneCount} OF {total}
-        </span>
-      </div>
-
-      {/* ── BODY ── */}
-      <div className="pass__b">
-        <div className="pass__ct">
-          <b>{doneCount}</b>
-          <span>OF {total}</span>
+    <div className="td-run-strip">
+      <div className="td-run-top">
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <span className="td-tag-pill tabular-nums">
+            Run #{run.runNumber} · {doneCount}/{total}
+          </span>
+          <span style={{ fontWeight: 700, fontSize: "13.5px" }}>{renderVarText(run.title)}</span>
         </div>
 
-        <div className="pass__t">
+        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
           <button
-            className={`box${isAllDone ? " done" : ""}`}
             type="button"
+            className="td-btn td-btn--sm td-btn--primary"
             onClick={() => {
+              playSound.click();
               if (isAllDone) {
                 playSound.promote();
                 onClose(run.id);
               } else {
-                playSound.click();
                 onAdvance(run.id);
               }
             }}
-            title={isAllDone ? "Complete & Close Run" : "Advance Step"}
           >
-            ✓
+            {isAllDone ? (
+              <>
+                <Check size={12} strokeWidth={2.4} aria-hidden="true" />
+                Close Run
+              </>
+            ) : (
+              <>
+                Next Step
+                <ArrowRight size={12} strokeWidth={2.2} aria-hidden="true" />
+              </>
+            )}
           </button>
-          <div className="tt">
-            <b>{renderVarText(run.title)}</b>
-            <div className="m">
-              RUN PASS · {run.mode}
-              {Object.keys(run.vars || {}).length > 0 && (
-                <> · {Object.values(run.vars).join(" · ").toUpperCase()}</>
-              )}
-            </div>
-          </div>
-        </div>
 
-        <div className="stamp">
-          <small>{run.mode}</small>
-          <b>{total} ST</b>
-        </div>
-      </div>
-
-      {/* ── STEP CHAIN ── */}
-      <div className="chain">
-        <div className="chain__line">
-          {steps.map((step, idx) => {
-            const isDone = doneList[idx];
-            const isLocked = isStepLocked(run.mode, idx, doneList);
-            const isNow = idx === nextIncomplete;
-            const nodeClass = isDone ? "done" : isNow ? "now" : isLocked ? "locked" : "future";
-
-            const linkClass = isDone
-              ? ""
-              : isLocked
-              ? " locked"
-              : " future";
-
-            return (
-              <React.Fragment key={idx}>
-                <span
-                  className={`node ${nodeClass}`}
-                  onClick={() => {
-                    if (!isLocked) {
-                      playSound.pop();
-                      onToggleStep(run.id, idx);
-                    }
-                  }}
-                  title={
-                    isLocked
-                      ? "Locked until previous steps complete"
-                      : `Step ${idx + 1}: ${step.title}`
-                  }
-                >
-                  <span className="dot">
-                    <small>{(step.energy || "sh").slice(0, 2).toUpperCase()}</small>
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                </span>
-                {idx < total - 1 && <span className={`link${linkClass}`} />}
-              </React.Fragment>
-            );
-          })}
-        </div>
-
-        <div className="chain__lab">
-          <span>TAP A NODE TO CLOSE THAT STEP</span>
-          {run.mode === "SEQUENCE" ? (
-            <span className="warn">LATER STEPS LOCK UNTIL THE ONE BEFORE CLOSES</span>
-          ) : (
-            <span>ANY ORDER</span>
-          )}
-          <span className="hot">
-            {isAllDone
-              ? "RUN COMPLETE ✓"
-              : `NEXT · STEP ${String((nextIncomplete || 0) + 1).padStart(2, "0")}`}
-          </span>
+          <button
+            type="button"
+            className="td-row-act-btn"
+            onClick={() => {
+              playSound.bury();
+              onAbandon(run.id);
+            }}
+            title="Abandon run"
+            aria-label="Abandon run"
+          >
+            <X size={11} strokeWidth={2.2} />
+          </button>
         </div>
       </div>
 
-      {/* ── NOW STEP CARD ── */}
-      {currentStep && (
-        <div className="nowstep">
-          <span className="lb">NOW</span>
-          <span className="tt">{renderVarText(currentStep.title)}</span>
-          <span className={`lane l-${currentStep.energy}`}>
-            {currentStep.energy.toUpperCase()}
-          </span>
-        </div>
-      )}
+      <div className="td-run-steps">
+        {steps.map((step, idx) => {
+          const isDone = doneList[idx];
+          const isLocked = isStepLocked(run.mode, idx, doneList);
+          const isNow = idx === nextIncomplete;
 
-      {/* ── FOOTER ACTIONS ── */}
-      <div className="pass__f">
-        <button
-          className="adv"
-          type="button"
-          onClick={() => {
-            playSound.click();
-            if (isAllDone) {
-              onClose(run.id);
-            } else {
-              onAdvance(run.id);
-            }
-          }}
-        >
-          {isAllDone ? "CLOSE RUN ✓" : "DONE · NEXT"}
-        </button>
-        <span className="fld">
-          AT <span>——:—— ——</span>
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            playSound.bury();
-            onAbandon(run.id);
-          }}
-          title="Abandon this run pass"
-        >
-          ABANDON
-        </button>
+          return (
+            <button
+              key={idx}
+              type="button"
+              disabled={isLocked}
+              className={`td-run-step-chip ${
+                isDone ? "is-done" : isNow ? "is-now" : isLocked ? "is-locked" : ""
+              }`}
+              onClick={() => {
+                if (!isLocked) {
+                  playSound.pop();
+                  onToggleStep(run.id, idx);
+                }
+              }}
+              title={isLocked ? "Locked until previous steps complete" : step.title}
+            >
+              <span className="tabular-nums">{String(idx + 1).padStart(2, "0")}</span>
+              <span>{renderVarText(step.title)}</span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

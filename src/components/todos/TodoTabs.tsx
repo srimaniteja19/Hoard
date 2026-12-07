@@ -8,8 +8,8 @@ interface TodoTabsProps {
   onTabChange: (tab: "today" | "book" | "counter") => void;
   todayCount: number;
   bookCount: number;
-  inFlightCount: number;
-  ritualCount: number;
+  inFlightCount?: number;
+  ritualCount?: number;
 }
 
 export const TodoTabs: React.FC<TodoTabsProps> = ({
@@ -17,48 +17,46 @@ export const TodoTabs: React.FC<TodoTabsProps> = ({
   onTabChange,
   todayCount,
   bookCount,
-  inFlightCount,
-  ritualCount,
 }) => {
   return (
-    <div className="todos-tabs">
+    <nav className="td-tabs" aria-label="Todos sections">
       <button
         type="button"
-        data-v="today"
+        className={`td-tab ${activeTab === "today" ? "is-active" : ""}`}
         aria-pressed={activeTab === "today"}
         onClick={() => {
           playSound.click();
           onTabChange("today");
         }}
       >
-        Today<sup>{todayCount}</sup>
+        <span>Today</span>
+        <span className="td-tab-count tabular-nums">{todayCount}</span>
       </button>
+
       <button
         type="button"
-        data-v="book"
+        className={`td-tab ${activeTab === "book" ? "is-active" : ""}`}
         aria-pressed={activeTab === "book"}
         onClick={() => {
           playSound.click();
           onTabChange("book");
         }}
       >
-        Playbook<sup>{bookCount}</sup>
+        <span>Playbooks</span>
+        <span className="td-tab-count tabular-nums">{bookCount}</span>
       </button>
+
       <button
         type="button"
-        data-v="counter"
+        className={`td-tab ${activeTab === "counter" ? "is-active" : ""}`}
         aria-pressed={activeTab === "counter"}
         onClick={() => {
           playSound.click();
           onTabChange("counter");
         }}
       >
-        The Counter<sup>30d</sup>
+        <span>30d Counter</span>
       </button>
-      <span className="sp" />
-      <span className="meta">
-        {inFlightCount} IN FLIGHT · {ritualCount} RITUAL{ritualCount === 1 ? "" : "S"} LIVE
-      </span>
-    </div>
+    </nav>
   );
 };

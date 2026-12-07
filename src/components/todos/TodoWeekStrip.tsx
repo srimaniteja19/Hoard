@@ -4,7 +4,7 @@ import { useState } from "react";
 import { formatMinutes } from "@/lib/home/format";
 import { weekContaining, weekLoad, type WeekDayLoad } from "@/lib/todos/calendar";
 
-const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function TodoWeekStrip({
   selected,
@@ -23,7 +23,7 @@ export function TodoWeekStrip({
   const load = weekLoad(days, todos);
 
   return (
-    <div className="todo-week" role="navigation" aria-label="This week">
+    <div className="td-week-row" role="navigation" aria-label="This week">
       {load.map((day, index) => (
         <WeekCell
           key={day.date}
@@ -56,7 +56,7 @@ function WeekCell({
 }) {
   const [dropping, setDropping] = useState(false);
   const classes = [
-    "todo-week-day",
+    "td-week-cell",
     day.date === today ? "is-today" : "",
     day.date === selected ? "is-on" : "",
     dropping ? "is-drop" : "",
@@ -84,14 +84,25 @@ function WeekCell({
       aria-current={day.date === today ? "date" : undefined}
       aria-pressed={day.date === selected}
     >
-      <span>{weekday}</span>
-      <b>{Number(day.date.slice(-2))}</b>
-      <em>{day.minutes > 0 ? formatMinutes(day.minutes) : "—"}</em>
-      <i className="todo-week-mix" aria-hidden="true">
-        {day.deep > 0 ? <span className="is-deep" style={{ flex: `${day.deep} 1 0` }} /> : null}
-        {day.shallow > 0 ? <span className="is-shallow" style={{ flex: `${day.shallow} 1 0` }} /> : null}
-        {day.errand > 0 ? <span className="is-errand" style={{ flex: `${day.errand} 1 0` }} /> : null}
-      </i>
+      <div className="td-week-top">
+        <span>
+          {weekday} {Number(day.date.slice(-2))}
+        </span>
+        <span className="td-week-mins tabular-nums">
+          {day.minutes > 0 ? formatMinutes(day.minutes) : "—"}
+        </span>
+      </div>
+      <div className="td-week-mix" aria-hidden="true">
+        {day.deep > 0 ? (
+          <span style={{ flex: `${day.deep} 1 0`, background: "var(--violet)" }} />
+        ) : null}
+        {day.shallow > 0 ? (
+          <span style={{ flex: `${day.shallow} 1 0`, background: "var(--cyan)" }} />
+        ) : null}
+        {day.errand > 0 ? (
+          <span style={{ flex: `${day.errand} 1 0`, background: "var(--yel)" }} />
+        ) : null}
+      </div>
     </button>
   );
 }

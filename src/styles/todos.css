@@ -2836,3 +2836,837 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   DESIGN 5 — TIME-BUDGET AGENDA SHEET (.td-*)
+   Minimal hairline sheet synchronized across all 6 Hoard global themes.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.td-scroll-view {
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  caret-color: var(--yel);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--border-ink, var(--ink)) 28%, transparent) transparent;
+}
+
+.td-scroll-view ::selection {
+  background: color-mix(in oklab, var(--yel) 42%, transparent);
+  color: var(--ink);
+}
+
+.td-container {
+  --td-hair: color-mix(in oklab, var(--border-ink, var(--ink)) 14%, transparent);
+  --td-hair-strong: color-mix(in oklab, var(--border-ink, var(--ink)) 30%, transparent);
+  --td-muted: color-mix(in oklab, var(--ink) 64%, transparent);
+  --td-subtle: color-mix(in oklab, var(--ink) 5%, var(--paper));
+  --td-hover: color-mix(in oklab, var(--ink) 7%, var(--paper));
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 28px 64px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Topbar ── */
+.td-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--td-hair);
+}
+
+.td-topbar-left {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.td-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(22px, 2.2vw, 28px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.td-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.td-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--td-muted);
+  font-family: var(--body);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.td-tab:hover {
+  color: var(--ink);
+  background: var(--td-subtle);
+}
+
+.td-tab.is-active {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.td-tab-count {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+.td-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.td-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--td-hair);
+  border-radius: 6px;
+  background: var(--card);
+}
+
+.td-seg-btn {
+  min-height: 28px;
+  padding: 3px 9px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--td-muted);
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.td-seg-btn.is-active {
+  background: var(--td-subtle);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.td-select {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--td-hair);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.td-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid var(--td-hair-strong);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.td-btn:hover:not(:disabled) {
+  background: var(--td-hover);
+  border-color: var(--ink);
+}
+
+.td-btn--primary {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.td-btn--primary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--ink) 86%, var(--paper));
+  color: var(--paper);
+}
+
+.td-btn--sm {
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+/* ── Compact Week Selector Row & Collapsible Month Calendar ── */
+.td-week-row {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.td-week-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 10px;
+  border: 1px solid var(--td-hair);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.td-week-cell:hover {
+  border-color: var(--td-hair-strong);
+}
+
+.td-week-cell.is-on {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.td-week-cell.is-drop {
+  outline: 2px dashed var(--yel);
+  outline-offset: -2px;
+}
+
+.td-week-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.td-week-cell.is-today:not(.is-on) .td-week-top {
+  color: var(--cyan);
+}
+
+.td-week-mins {
+  font-family: var(--mono);
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+.td-week-mix {
+  display: flex;
+  height: 2px;
+  width: 100%;
+  border-radius: 99px;
+  overflow: hidden;
+  background: color-mix(in oklab, currentColor 12%, transparent);
+}
+
+.td-calendar-popover {
+  margin-top: 12px;
+  max-width: 340px;
+}
+
+/* ── 4-Hour Proportional Energy Budget Bar ── */
+.td-budget {
+  margin-top: 14px;
+  padding: 13px 16px;
+  border: 1px solid var(--td-hair);
+  border-radius: 6px;
+  background: var(--card);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.td-budget-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.td-budget-day {
+  font-family: var(--body);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.td-budget-cap {
+  margin-left: 8px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--td-muted);
+}
+
+.td-budget-cap.is-over {
+  color: var(--pink);
+  font-weight: 700;
+}
+
+.td-budget-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.td-legend-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--td-muted);
+  cursor: pointer;
+}
+
+.td-legend-btn:hover,
+.td-legend-btn.is-active {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.td-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.td-dot--deep { background: var(--violet); }
+.td-dot--shallow { background: var(--cyan); }
+.td-dot--errand { background: var(--yel); }
+.td-dot--ritual { background: var(--lime); }
+
+.td-budget-track {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--td-subtle);
+  overflow: hidden;
+}
+
+.td-budget-seg {
+  height: 100%;
+  transition: width 200ms ease;
+}
+
+.td-budget-seg--deep { background: var(--violet); }
+.td-budget-seg--shallow { background: var(--cyan); }
+.td-budget-seg--errand { background: var(--yel); }
+.td-budget-seg--ritual { background: var(--lime); }
+
+/* ── Tag Filter Strip (Quiet Pills) ── */
+.td-tag-row {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.td-tag-pill {
+  padding: 2px 8px;
+  border: 1px solid var(--td-hair);
+  border-radius: 99px;
+  background: transparent;
+  color: var(--td-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.td-tag-pill.is-active {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+/* ── Capture Line ── */
+.td-capture {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--td-hair-strong);
+}
+
+.td-capture-plus {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: var(--td-subtle);
+  color: var(--td-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.td-capture input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 14.5px;
+  padding: 4px 0;
+}
+
+.td-capture input::placeholder {
+  color: color-mix(in oklab, var(--ink) 44%, transparent);
+}
+
+.td-preview-line {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: color-mix(in oklab, var(--yel) 22%, var(--card));
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink);
+}
+
+/* ── Agenda Sheet Sections & Tight Tabular Checklist Rows ── */
+.td-section {
+  margin-top: 22px;
+}
+
+.td-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--td-hair);
+}
+
+.td-section-title {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--td-muted);
+}
+
+.td-sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+.td-row {
+  border-bottom: 1px solid var(--td-hair);
+  padding: 9px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: background-color 110ms ease;
+}
+
+.td-row:hover {
+  background: color-mix(in oklab, var(--ink) 2.5%, transparent);
+}
+
+.td-row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.td-check {
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  border: 1.5px solid var(--td-hair-strong);
+  background: transparent;
+  color: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  padding: 0;
+}
+
+.td-check.is-on {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #181512;
+}
+
+.td-check.is-sm {
+  width: 14px;
+  height: 14px;
+}
+
+.td-check:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.td-row-content {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.td-row-title {
+  margin: 0;
+  font-family: var(--body);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.td-row.is-done .td-row-title {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.td-row-note {
+  font-size: 12.5px;
+  color: var(--td-muted);
+}
+
+.td-row-badge {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--td-muted);
+}
+
+.td-row-badge--alert {
+  color: var(--pink);
+  font-weight: 700;
+}
+
+.td-row-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  shrink: 0;
+  margin-left: auto;
+}
+
+.td-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.td-row:hover .td-row-actions,
+.td-row:focus-within .td-row-actions,
+.td-row.is-expanded .td-row-actions {
+  opacity: 1;
+}
+
+.td-row-act-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border: 1px solid var(--td-hair);
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--td-muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.td-row-act-btn:hover {
+  color: var(--ink);
+  border-color: var(--td-hair-strong);
+}
+
+.td-row-mins {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--td-muted);
+  min-width: 34px;
+  text-align: right;
+}
+
+/* Hover-revealed drawer inside row for subtasks / due / reminder / drop */
+.td-row-drawer {
+  padding: 8px 10px 6px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.td-row-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--td-muted);
+}
+
+.td-row-controls input[type="date"],
+.td-row-controls input[type="time"] {
+  border: 1px solid var(--td-hair);
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 2px 6px;
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.td-row-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.td-row-edit input {
+  flex: 1;
+  min-width: 160px;
+  border: 1px solid var(--td-hair-strong);
+  border-radius: 4px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 4px 8px;
+  font-size: 13.5px;
+}
+
+.td-ritual-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.td-ritual-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 99px;
+  border: 1px solid var(--td-hair);
+  background: transparent;
+  font-family: var(--mono);
+  font-size: 8px;
+  color: var(--td-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.td-ritual-dot.is-done {
+  background: var(--lime);
+  border-color: var(--lime);
+  color: #181512;
+}
+
+.td-ritual-dot.is-miss {
+  border-color: var(--pink);
+  color: var(--pink);
+}
+
+.td-ritual-dot.is-on {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* ── Compact In-Flight Run Row ── */
+.td-run-strip {
+  border: 1px solid var(--td-hair);
+  border-radius: 6px;
+  background: var(--card);
+  padding: 10px 14px;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.td-run-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.td-run-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.td-run-step-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid var(--td-hair);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--td-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.td-run-step-chip.is-done {
+  background: color-mix(in oklab, var(--lime) 24%, var(--card));
+  color: var(--ink);
+  text-decoration: line-through;
+}
+
+.td-run-step-chip.is-now {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.td-run-step-chip.is-locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.td-sub-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.td-sub-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.td-sub-item span.is-done {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+.td-sub-add {
+  border: 1px solid var(--td-hair);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 4px 8px;
+  font-size: 12.5px;
+  max-width: 280px;
+}
+
+.td-prompt-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: var(--td-subtle);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.td-prompt-bar input {
+  width: 60px;
+  border: 1px solid var(--td-hair-strong);
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* ── Mobile Breakpoints for Agenda Sheet ── */
+@media (max-width: 720px) {
+  .td-container {
+    padding: 14px 14px 48px;
+  }
+
+  .td-week-row {
+    display: flex;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .td-week-cell {
+    min-width: 72px;
+    flex-shrink: 0;
+  }
+
+  .td-row-actions {
+    opacity: 1;
+  }
+
+  .td-capture input,
+  .td-row-edit input,
+  .td-sub-add {
+    font-size: 16px;
+  }
+}
+
