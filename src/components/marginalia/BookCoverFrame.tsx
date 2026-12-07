@@ -1,184 +1,152 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { BookRow, BookMotif } from "@/db/schema";
+import React, { useState } from "react";
+import { BookOpen, Headphones, Search, Sparkles, Tablet } from "lucide-react";
+import { BookRow } from "@/db/schema";
+import { CoverViewMode, PosterSeries } from "@/lib/marginalia/types";
 import { HouseCover } from "./HouseCover";
 import { PosterCover } from "./PosterCover";
 import { DreamCover } from "./DreamCover";
-import { CoverViewMode, PosterSeries } from "@/lib/marginalia/types";
-import { seedPosterStyle } from "@/lib/marginalia/posterMotifs";
+import { playSound } from "@/lib/sound";
 
 interface BookCoverFrameProps {
   book: BookRow;
-  mode?: CoverViewMode;
+  viewMode: CoverViewMode;
   posterSeries?: PosterSeries;
-  tiltDeg?: number;
-  isAlchemizing?: boolean;
+  onTryResolve?: (book: BookRow) => void;
   onAlchemize?: (book: BookRow) => void;
-  onSearchAgain?: (book: BookRow) => void;
-  onPasteUrl?: (book: BookRow) => void;
-  onUpload?: (book: BookRow) => void;
-  className?: string;
+  isAlchemizing?: boolean;
+  onClick?: () => void;
 }
+
+const FormatIcon: React.FC<{ format: string }> = ({ format }) => {
+  if (format === "AUDIO") return <Headphones size={10} strokeWidth={2.2} aria-hidden="true" />;
+  if (format === "EBOOK") return <Tablet size={10} strokeWidth={2.2} aria-hidden="true" />;
+  return <BookOpen size={10} strokeWidth={2.2} aria-hidden="true" />;
+};
 
 export const BookCoverFrame: React.FC<BookCoverFrameProps> = ({
   book,
-  mode = "jackets",
+  viewMode,
   posterSeries = "daylight",
-  tiltDeg = 0,
-  isAlchemizing = false,
+  onTryResolve,
   onAlchemize,
-  onSearchAgain,
-  onPasteUrl,
-  onUpload,
-  className = "",
+  isAlchemizing = false,
+  onClick,
 }) => {
   const [imgError, setImgError] = useState(false);
 
-  // Calculate reading progress percentage
-  let progressPct = 0;
-  if (book.status === "FINISHED") {
-    progressPct = 100;
-  } else if (book.totalChapters && book.totalChapters > 0) {
-    progressPct = Math.min(100, Math.round(((book.currentChapter || 1) / book.totalChapters) * 100));
-  } else if (book.totalPages && book.totalPages > 0 && book.currentPage) {
-    progressPct = Math.min(100, Math.round((book.currentPage / book.totalPages) * 100));
-  }
+  const hasRemoteCover = Boolean(book.coverUrl) && !imgError;
+  const effectiveSeries: PosterSeries = posterSeries === "mixed" ? "daylight" : posterSeries;
 
-  const isHouseMode = mode === "house";
-  const isPosterMode = mode === "poster";
-  const isDreamMode = mode === "dream";
+  const isPoster = viewMode === "poster";
+  const isDream = viewMode === "dream";
+  const isHouseOnly = viewMode === "house";
 
-  // In JACKETS mode, strictly show ONLY original publisher jackets (http/https or uploads, never SVG data URIs)
-  const originalJacketUrl =
-    book.coverUrl && !book.coverUrl.startsWith("data:image/svg+xml")
-      ? book.coverUrl
-      : book.customCoverUrl && !book.customCoverUrl.startsWith("data:image/svg+xml")
-      ? book.customCoverUrl
-      : null;
-
-  const hasOriginalJacket = Boolean(originalJacketUrl && !imgError);
-  const isMissingState = !isHouseMode && !isPosterMode && !isDreamMode && !hasOriginalJacket && !book.isbn;
-
-  // In AI DREAM mode, retrieve the bespoke Gemini vector SVG
-  const dreamCoverUrl =
-    book.customCoverUrl && book.customCoverUrl.startsWith("data:image/svg+xml")
-      ? book.customCoverUrl
-      : book.coverUrl && book.coverUrl.startsWith("data:image/svg+xml")
-      ? book.coverUrl
-      : null;
-
-  const posterTheme = useMemo(() => {
-    if (!isPosterMode) return null;
-    return seedPosterStyle(book.title, book.author, posterSeries);
-  }, [isPosterMode, book.title, book.author, posterSeries]);
-
-  const isNeon = isPosterMode && posterTheme?.series === "neon";
+  const provenanceLabel =
+    book.coverSource === "ALCHEMIST"
+      ? "Gemini Bespoke"
+      : book.coverSource === "OPEN_LIBRARY"
+      ? "Open Library"
+      : book.coverSource === "GOOGLE_BOOKS"
+      ? "Google Books"
+      : book.coverSource === "ITUNES"
+      ? "Apple Books"
+      : book.coverSource === "UPLOAD"
+      ? "Custom Upload"
+      : "House Edition";
 
   return (
     <div
-      className={`cv ${isNeon ? "cv--neon" : ""} ${className}`}
-      style={
-        {
-          "--r": `${tiltDeg}deg`,
-          ...(isNeon ? { "--p-accent": posterTheme?.tokens.a } : {}),
-        } as React.CSSProperties
-      }
+      className="mg-cover-frame"
+      onClick={() => {
+        if (onClick) {
+          playSound.click();
+          onClick();
+        }
+      }}
     >
-      {isDreamMode ? (
+      {isDream ? (
         <DreamCover
           title={book.title}
           author={book.author}
-          coverUrl={dreamCoverUrl}
-          coverSource={dreamCoverUrl ? "ALCHEMIST" : book.coverSource}
+          coverUrl={book.coverUrl}
+          coverSource={book.coverSource}
           isAlchemizing={isAlchemizing}
           onAlchemize={onAlchemize ? () => onAlchemize(book) : undefined}
         />
-      ) : isPosterMode ? (
-        <PosterCover title={book.title} author={book.author} series={posterSeries} />
-      ) : isHouseMode ? (
+      ) : isPoster ? (
+        <PosterCover
+          title={book.title}
+          author={book.author}
+          series={effectiveSeries}
+        />
+      ) : isHouseOnly ? (
         <HouseCover
           title={book.title}
           author={book.author}
           accentColor={book.accentColor}
           fgColor={book.fgColor}
-          motif={(book.motif as BookMotif) || "arcs"}
+          motif={book.motif as any}
         />
-      ) : hasOriginalJacket ? (
-        <>
-          <img
-            src={originalJacketUrl!}
-            alt={`Original publisher cover for ${book.title}`}
-            onError={() => setImgError(true)}
-            loading="lazy"
-          />
-          {book.coverSource &&
-            book.coverSource !== "HOUSE" &&
-            book.coverSource !== "ALCHEMIST" && (
-              <span className="cv__src">
-                {book.coverSource === "OPEN_LIBRARY"
-                  ? "OPEN LIBRARY"
-                  : book.coverSource === "GOOGLE_BOOKS"
-                  ? "GOOGLE BOOKS"
-                  : book.coverSource === "ITUNES"
-                  ? "iTUNES"
-                  : "UPLOAD"}
-              </span>
+      ) : hasRemoteCover ? (
+        <img
+          src={book.coverUrl!}
+          alt={`${book.title} cover`}
+          onError={() => setImgError(true)}
+          loading="lazy"
+        />
+      ) : (
+        <div className="mg-cover-miss">
+          <div className="mg-cover-miss-title">No Jacket Bound</div>
+          <div className="mg-cover-miss-acts">
+            {onTryResolve && (
+              <button
+                type="button"
+                className="mg-btn mg-btn--sm"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playSound.click();
+                  onTryResolve(book);
+                }}
+              >
+                <Search size={10} strokeWidth={2.2} aria-hidden="true" />
+                Find Jacket
+              </button>
             )}
-        </>
-      ) : isMissingState ? (
-        <div className="cv__miss">
-          <b>NO JACKET FOUND</b>
-          <div className="acts">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onSearchAgain?.(book);
-              }}
-            >
-              SEARCH AGAIN
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onPasteUrl?.(book);
-              }}
-            >
-              PASTE A URL
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onUpload?.(book);
-              }}
-            >
-              UPLOAD
-            </button>
+            {onAlchemize && (
+              <button
+                type="button"
+                className="mg-btn mg-btn--sm mg-btn--primary"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playSound.click();
+                  onAlchemize(book);
+                }}
+              >
+                <Sparkles size={10} strokeWidth={2.2} aria-hidden="true" />
+                Dream Cover
+              </button>
+            )}
           </div>
         </div>
-      ) : (
-        <HouseCover
-          title={book.title}
-          author={book.author}
-          accentColor={book.accentColor}
-          fgColor={book.fgColor}
-          motif={(book.motif as BookMotif) || "arcs"}
-        />
       )}
 
-      {/* Spine shadow overlay */}
-      <div className="cv__spine" aria-hidden="true" />
+      {!isPoster && !isDream && (
+        <>
+          <div className="mg-cover-spine" aria-hidden="true" />
+          <span className="mg-cover-fmt">
+            <FormatIcon format={book.format} />
+            {book.format}
+          </span>
+        </>
+      )}
 
-      {/* Format badge */}
-      <span className="cv__fmt">{book.format || "PRINT"}</span>
-
-      {/* Reading progress bar */}
-      <div className="cv__prog" aria-hidden="true">
-        <i style={{ width: `${progressPct}%` }} />
-      </div>
+      {viewMode === "jackets" && hasRemoteCover && (
+        <span className="mg-cover-badge" title={`Source: ${provenanceLabel}`}>
+          {provenanceLabel}
+        </span>
+      )}
     </div>
   );
 };

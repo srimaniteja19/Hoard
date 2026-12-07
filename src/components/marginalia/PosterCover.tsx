@@ -19,7 +19,6 @@ interface PosterCoverProps {
 export const PosterCover: React.FC<PosterCoverProps> = ({
   title,
   author,
-  motif,
   series = "daylight",
   className = "",
 }) => {
@@ -48,35 +47,31 @@ export const PosterCover: React.FC<PosterCoverProps> = ({
         } as React.CSSProperties
       }
     >
-      {/* ── FULL-BLEED LIVING VECTOR ART (3 TOKENS: a, b, g) ── */}
       <div
         className="poster-art-full"
         aria-hidden="true"
         dangerouslySetInnerHTML={{ __html: illustrationSvg }}
       />
 
-      {/* ── TOP ARCHIVAL MASTHEAD ── */}
       <div className="poster-masthead">
-        <span className="poster-masthead-label">✦ HOARD MONOGRAPH</span>
+        <span className="poster-masthead-label">Monograph</span>
         <span className="poster-masthead-code">{theme.tokens.editionCode}</span>
       </div>
 
-      {/* ── EDITORIAL TYPOGRAPHY OVERLAY ── */}
       <div className="poster-header">
         <h3 className="poster-title">{displayTitle}</h3>
         {author && (
           <div className="poster-author">
-            <span className="poster-author-dash">—</span> {author}
+            <span className="poster-author-dash">/</span> {author}
           </div>
         )}
       </div>
 
-      {/* ── BOTTOM COLLECTOR FOOTER ── */}
       <div className="poster-footer">
         <div className="poster-footer-seal">
-          <span>EDITION PRIMA</span>
-          <span className="poster-footer-dot">•</span>
-          <span>FOLIO</span>
+          <span>Edition Prima</span>
+          <span className="poster-footer-dot">/</span>
+          <span>Folio</span>
         </div>
         <div className="poster-footer-barcode" aria-hidden="true">
           <i />
@@ -91,7 +86,6 @@ export const PosterCover: React.FC<PosterCoverProps> = ({
         </div>
       </div>
 
-      {/* ── 3D BOOK SPINE SHADOW & SHEEN ── */}
       <div className="poster-sheen" aria-hidden="true" />
       <div className="poster-spine" aria-hidden="true" />
     </div>

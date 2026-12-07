@@ -1,233 +1,195 @@
 "use client";
 
-import React, { useMemo } from "react";
-import { BookRow, BookStatus } from "@/db/schema";
-import { BookCoverFrame } from "./BookCoverFrame";
+import React from "react";
+import { ArrowUpRight, BookOpen, CheckCircle2, Clock, Plus } from "lucide-react";
+import { BookRow } from "@/db/schema";
 import { CoverViewMode, PosterSeries } from "@/lib/marginalia/types";
+import { BookCoverFrame } from "./BookCoverFrame";
 import { playSound } from "@/lib/sound";
 
-export type ShelfStatusFilter = "ALL" | "READING" | "QUEUE" | "FINISHED";
+export type ShelfStatusFilter = "ALL" | "READING" | "UNSTARTED" | "FINISHED";
 
 interface ShelfGridProps {
   books: BookRow[];
+  statusFilter: ShelfStatusFilter;
   coverMode: CoverViewMode;
   posterSeries?: PosterSeries;
-  statusFilter?: ShelfStatusFilter;
-  alchemizingBookId?: string | null;
-  onAlchemize?: (book: BookRow) => void;
+  selectedBookId?: string | null;
+  alchemizingIds?: Record<string, boolean>;
   onSelectBook: (book: BookRow) => void;
-  onAddVolume: (defaultStatus?: BookStatus) => void;
-  onSearchAgain?: (book: BookRow) => void;
-  onPasteUrl?: (book: BookRow) => void;
-  onUpload?: (book: BookRow) => void;
-}
-
-interface ShelfTierConfig {
-  id: "reading" | "queue" | "finished";
-  statusKey: ShelfStatusFilter;
-  title: string;
-  badge: string;
-  badgeBg: string;
-  dotColor: string;
-  glowColor: string;
-  accentColor: string;
-  defaultStatus: BookStatus;
-  books: BookRow[];
+  onOpenStudio: (book: BookRow) => void;
+  onOpenAddModal: (defaultStatus?: "READING" | "UNSTARTED" | "FINISHED") => void;
+  onTryResolveCover: (book: BookRow) => void;
+  onAlchemizeBook?: (book: BookRow) => void;
 }
 
 export const ShelfGrid: React.FC<ShelfGridProps> = ({
   books,
+  statusFilter,
   coverMode,
   posterSeries = "daylight",
-  statusFilter = "ALL",
-  alchemizingBookId = null,
-  onAlchemize,
+  selectedBookId,
+  alchemizingIds = {},
   onSelectBook,
-  onAddVolume,
-  onSearchAgain,
-  onPasteUrl,
-  onUpload,
+  onOpenStudio,
+  onOpenAddModal,
+  onTryResolveCover,
+  onAlchemizeBook,
 }) => {
-  // Deterministic tilt per book based on ID
-  const bookTilts = useMemo(() => {
-    const map: Record<string, number> = {};
-    books.forEach((b, idx) => {
-      const pseudoRand = ((idx * 37) % 16 - 8) / 10;
-      map[b.id] = Number(pseudoRand.toFixed(2));
-    });
-    return map;
-  }, [books]);
+  const readingBooks = books.filter((b) => b.status === "READING");
+  const unstartedBooks = books.filter((b) => b.status === "UNSTARTED");
+  const finishedBooks = books.filter((b) => b.status === "FINISHED");
 
-  // Categorize books into dedicated physical shelf tiers
-  const readingBooks = useMemo(() => books.filter((b) => b.status === "READING"), [books]);
-  const queueBooks = useMemo(
-    () => books.filter((b) => b.status === "UNSTARTED" || b.status === "WANT_TO_READ" || b.status === "PAUSED"),
-    [books]
-  );
-  const finishedBooks = useMemo(() => books.filter((b) => b.status === "FINISHED"), [books]);
+  const getProgressPercent = (b: BookRow) => {
+    const total = b.totalChapters || 1;
+    const current = b.currentChapter || 1;
+    if (b.status === "FINISHED") return 100;
+    if (b.status === "UNSTARTED") return 0;
+    return Math.min(100, Math.round((current / total) * 100));
+  };
 
-  const allTiers: ShelfTierConfig[] = useMemo(
-    () => [
-      {
-        id: "reading",
-        statusKey: "READING",
-        title: "Currently Reading",
-        badge: "ACTIVE",
-        badgeBg: "var(--yellow)",
-        dotColor: "#FFE600",
-        glowColor: "rgba(255, 230, 0, 0.35)",
-        accentColor: "#FFE600",
-        defaultStatus: "READING",
-        books: readingBooks,
-      },
-      {
-        id: "queue",
-        statusKey: "QUEUE",
-        title: "Queue & To-Read",
-        badge: "QUEUED",
-        badgeBg: "var(--cyan)",
-        dotColor: "#38BDF8",
-        glowColor: "rgba(56, 189, 248, 0.35)",
-        accentColor: "#38BDF8",
-        defaultStatus: "UNSTARTED",
-        books: queueBooks,
-      },
-      {
-        id: "finished",
-        statusKey: "FINISHED",
-        title: "Finished & Archived",
-        badge: "COMPLETED",
-        badgeBg: "var(--lime)",
-        dotColor: "#A3E635",
-        glowColor: "rgba(163, 230, 53, 0.35)",
-        accentColor: "#A3E635",
-        defaultStatus: "FINISHED",
-        books: finishedBooks,
-      },
-    ],
-    [readingBooks, queueBooks, finishedBooks]
-  );
-
-  const visibleTiers = useMemo(() => {
-    if (statusFilter === "ALL") {
-      return allTiers;
-    }
-    return allTiers.filter((t) => t.statusKey === statusFilter);
-  }, [allTiers, statusFilter]);
-
-  const renderBookItem = (book: BookRow) => {
-    let chText = "";
-    if (book.status === "FINISHED") {
-      chText = "FINISHED";
-    } else if (book.status === "UNSTARTED") {
-      chText = "NOT STARTED";
-    } else if (book.totalChapters && book.totalChapters > 1) {
-      chText = `CH ${book.currentChapter || 1} / ${book.totalChapters}`;
-    } else if (book.totalPages && book.currentPage) {
-      chText = `P. ${book.currentPage} / ${book.totalPages}`;
-    } else {
-      chText = book.status;
-    }
-
+  const renderTier = (
+    title: string,
+    tierIcon: React.ReactNode,
+    tierBooks: BookRow[],
+    addStatus: "READING" | "UNSTARTED" | "FINISHED",
+    showAddTile = true
+  ) => {
     return (
-      <div
-        key={book.id}
-        className="vol"
-        onClick={() => {
-          playSound.click();
-          onSelectBook(book);
-        }}
-      >
-        <BookCoverFrame
-          book={book}
-          mode={coverMode}
-          posterSeries={posterSeries}
-          tiltDeg={bookTilts[book.id] || 0}
-          isAlchemizing={alchemizingBookId === book.id}
-          onAlchemize={onAlchemize}
-          onSearchAgain={onSearchAgain}
-          onPasteUrl={onPasteUrl}
-          onUpload={onUpload}
-        />
-
-        <div className="vol__m">
-          <b>{book.title}</b>
-          <div className="au">{book.author}</div>
-          <span>
-            <em>{book.notesCount || "—"}</em> NOTES
-            {book.promotedCount && book.promotedCount > 0 ? (
-              <>
-                <em>{book.promotedCount}</em> PROMOTED
-              </>
-            ) : null}
-            <span style={{ opacity: 0.7, marginLeft: "auto" }}>{chText}</span>
+      <section className="mg-tier">
+        <header className="mg-tier-head">
+          <div className="mg-tier-title-wrap">
+            {tierIcon}
+            <h2 className="mg-tier-title">{title}</h2>
+          </div>
+          <span className="mg-tier-meta tabular-nums">
+            {tierBooks.length} {tierBooks.length === 1 ? "Volume" : "Volumes"}
           </span>
+        </header>
+
+        <div className="mg-specimen-grid">
+          {tierBooks.map((book) => {
+            const pct = getProgressPercent(book);
+            const isSelected = selectedBookId === book.id;
+
+            return (
+              <article
+                key={book.id}
+                className={`mg-book-cell ${isSelected ? "is-selected" : ""}`}
+                tabIndex={0}
+                onClick={() => {
+                  playSound.click();
+                  onSelectBook(book);
+                }}
+                onDoubleClick={() => {
+                  playSound.click();
+                  onOpenStudio(book);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectBook(book);
+                  }
+                }}
+                aria-current={isSelected ? "true" : undefined}
+              >
+                <div className="mg-book-cell-top">
+                  <BookCoverFrame
+                    book={book}
+                    viewMode={coverMode}
+                    posterSeries={posterSeries}
+                    isAlchemizing={Boolean(alchemizingIds[book.id])}
+                    onTryResolve={onTryResolveCover}
+                    onAlchemize={onAlchemizeBook}
+                  />
+                </div>
+
+                <div className="mg-book-meta">
+                  <div className="mg-book-title-row">
+                    <div className="mg-book-title">{book.title}</div>
+                    <button
+                      type="button"
+                      className="mg-book-open-chip"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playSound.click();
+                        onOpenStudio(book);
+                      }}
+                      title={`Open ${book.title} Studio`}
+                      aria-label={`Open full studio for ${book.title}`}
+                    >
+                      <ArrowUpRight size={13} strokeWidth={2.2} />
+                    </button>
+                  </div>
+                  <div className="mg-book-author">{book.author}</div>
+
+                  <div className="mg-book-foot">
+                    <div className="mg-book-stats tabular-nums">
+                      <span>
+                        Ch {book.currentChapter || 1}/{book.totalChapters || 1} · {book.format}
+                      </span>
+                      <span>{pct}%</span>
+                    </div>
+                    <div className="mg-book-progress-track" aria-hidden="true">
+                      <div
+                        className="mg-book-progress-fill"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+
+          {showAddTile && (
+            <button
+              type="button"
+              className="mg-book-cell mg-book-cell--new"
+              onClick={() => {
+                playSound.click();
+                onOpenAddModal(addStatus);
+              }}
+            >
+              <div className="mg-book-new-box">
+                <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
+                <span>Bind {addStatus === "READING" ? "Active" : addStatus === "UNSTARTED" ? "Queued" : "Archived"}</span>
+              </div>
+            </button>
+          )}
         </div>
-      </div>
+      </section>
     );
   };
 
   return (
-    <div className="shelf-bookcase" id="grid">
-      {visibleTiers.map((tier) => (
-        <section key={tier.id} className="shelf-tier" data-shelf={tier.id}>
-          {/* ── SHELF TIER HEADER ── */}
-          <div className="shelf-tier-header">
-            <div className="shelf-tier-title-group">
-              <span
-                className="shelf-tier-dot"
-                style={{ background: tier.dotColor, boxShadow: `0 0 8px ${tier.glowColor}` }}
-                aria-hidden="true"
-              />
-              <h2 className="shelf-tier-title">{tier.title}</h2>
-              <span
-                className="shelf-tier-badge"
-                style={{ background: tier.badgeBg }}
-              >
-                {tier.badge}
-              </span>
-              <span className="shelf-tier-count">
-                {tier.books.length} {tier.books.length === 1 ? "VOLUME" : "VOLUMES"}
-              </span>
-            </div>
+    <div>
+      {(statusFilter === "ALL" || statusFilter === "READING") &&
+        renderTier(
+          "Currently Reading",
+          <BookOpen size={16} strokeWidth={2.2} aria-hidden="true" />,
+          readingBooks,
+          "READING",
+          true
+        )}
 
-            <button
-              type="button"
-              className="shelf-tier-quick-add"
-              onClick={() => {
-                playSound.click();
-                onAddVolume(tier.defaultStatus);
-              }}
-              title={`Add book directly to ${tier.title}`}
-            >
-              ＋ ADD TO {tier.badge}
-            </button>
-          </div>
+      {(statusFilter === "ALL" || statusFilter === "UNSTARTED") &&
+        renderTier(
+          "Queue & Up Next",
+          <Clock size={16} strokeWidth={2.2} aria-hidden="true" />,
+          unstartedBooks,
+          "UNSTARTED",
+          true
+        )}
 
-          {/* ── SHELF GRID OF VOLUMES ── */}
-          {tier.books.length === 0 ? (
-            <div className="shelf-tier-empty">
-              <span className="shelf-tier-empty-text">No volumes currently on this shelf.</span>
-            </div>
-          ) : (
-            <div className="shelf-grid">
-              {tier.books.map((book) => renderBookItem(book))}
-            </div>
-          )}
-
-          {/* ── MINIMALIST 3D FLOATING SHELF PLANK ── */}
-          <div className="shelf-deck" aria-hidden="true">
-            <div
-              className="shelf-deck__edge"
-              style={{
-                background: tier.accentColor,
-                boxShadow: `0 0 10px ${tier.glowColor}`,
-              }}
-            />
-            <div className="shelf-deck__plank" />
-          </div>
-        </section>
-      ))}
+      {(statusFilter === "ALL" || statusFilter === "FINISHED") &&
+        renderTier(
+          "Finished & Archived",
+          <CheckCircle2 size={16} strokeWidth={2.2} aria-hidden="true" />,
+          finishedBooks,
+          "FINISHED",
+          true
+        )}
     </div>
   );
 };

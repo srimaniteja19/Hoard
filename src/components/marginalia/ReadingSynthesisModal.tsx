@@ -1,6 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
+import {
+  BookOpen,
+  Check,
+  Copy,
+  FileText,
+  Loader2,
+  RefreshCw,
+  Repeat,
+  Sparkles,
+  X,
+  Zap,
+} from "lucide-react";
 import { BookRow } from "@/db/schema";
 import { playSound } from "@/lib/sound";
 
@@ -102,398 +114,219 @@ export const ReadingSynthesisModal: React.FC<ReadingSynthesisModalProps> = ({
 
   return (
     <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        backgroundColor: "rgba(0, 0, 0, 0.65)",
-        backdropFilter: "blur(4px)",
-        zIndex: 9999,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "20px",
-      }}
+      className="mg-modal-backdrop"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: "840px",
-          maxHeight: "90vh",
-          backgroundColor: "var(--card)",
-          border: "var(--b) solid var(--ink)",
-          boxShadow: "10px 10px 0 var(--ink)",
-          color: "var(--ink)",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
-        {/* Header */}
-        <div
-          style={{
-            padding: "16px 22px",
-            borderBottom: "var(--b) solid var(--ink)",
-            background: "var(--ink)",
-            color: "var(--paper)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <div>
-            <div style={{ fontFamily: "var(--mono)", fontSize: "10px", fontWeight: 800, letterSpacing: "0.14em", opacity: 0.8 }}>
-              READING SYNTHESIS &amp; ZINE
-            </div>
-            <div style={{ fontFamily: "var(--display)", fontSize: "20px", fontWeight: 800, letterSpacing: "-0.03em" }}>
-              {book.title}
-            </div>
+      <div className="mg-modal mg-modal--wide" role="dialog" aria-modal="true" aria-label="Reading Synthesis Zine">
+        <div className="mg-modal-head">
+          <div className="mg-modal-title-group">
+            <h2 className="mg-modal-title">{book.title}</h2>
+            <span className="mg-modal-subtitle">Reading Synthesis &amp; Action Zine</span>
           </div>
 
-          <div style={{ display: "flex", gap: "8px" }}>
+          <div className="mg-field-group">
             <button
               type="button"
+              className="mg-btn mg-btn--sm mg-btn--rev"
               onClick={() => {
                 playSound.click();
                 onRefresh();
               }}
-              style={{
-                fontFamily: "var(--mono)",
-                fontSize: "10px",
-                fontWeight: 800,
-                padding: "6px 12px",
-                border: "2px solid var(--paper)",
-                background: "transparent",
-                color: "var(--paper)",
-                cursor: "pointer",
-              }}
             >
-              🔄 RE-SYNTHESIZE
+              <RefreshCw size={12} strokeWidth={2.2} aria-hidden="true" />
+              Re-Synthesize
             </button>
             <button
               type="button"
+              className="mg-btn mg-btn--sm mg-btn--rev-primary"
               onClick={onClose}
-              style={{
-                fontFamily: "var(--mono)",
-                fontSize: "12px",
-                fontWeight: 800,
-                padding: "6px 12px",
-                border: "2px solid var(--paper)",
-                background: "var(--yellow)",
-                color: "#0A0A0A",
-                cursor: "pointer",
-              }}
+              aria-label="Close synthesis modal"
             >
-              ✕
+              <X size={14} strokeWidth={2.2} />
             </button>
           </div>
         </div>
 
-        {/* Tab Navigation */}
-        <div
-          style={{
-            display: "flex",
-            borderBottom: "2px solid var(--ink)",
-            background: "var(--shade)",
-          }}
-        >
+        <div className="mg-modal-tabs">
           <button
             type="button"
+            className={`mg-modal-tab ${activeTab === "zine" ? "is-active" : ""}`}
             onClick={() => setActiveTab("zine")}
-            style={{
-              padding: "10px 18px",
-              fontFamily: "var(--mono)",
-              fontSize: "10.5px",
-              fontWeight: 800,
-              letterSpacing: "0.1em",
-              border: "none",
-              borderRight: "2px solid var(--ink)",
-              background: activeTab === "zine" ? "var(--card)" : "transparent",
-              color: "var(--ink)",
-              cursor: "pointer",
-            }}
           >
-            📖 ZINE ESSAY
+            <BookOpen size={12} strokeWidth={2.2} aria-hidden="true" />
+            Zine Essay
           </button>
           <button
             type="button"
+            className={`mg-modal-tab ${activeTab === "blueprint" ? "is-active" : ""}`}
             onClick={() => setActiveTab("blueprint")}
-            style={{
-              padding: "10px 18px",
-              fontFamily: "var(--mono)",
-              fontSize: "10.5px",
-              fontWeight: 800,
-              letterSpacing: "0.1em",
-              border: "none",
-              borderRight: "2px solid var(--ink)",
-              background: activeTab === "blueprint" ? "var(--card)" : "transparent",
-              color: "var(--ink)",
-              cursor: "pointer",
-            }}
           >
-            ⚡ ACTION BLUEPRINT ({synthesis?.actionBlueprint.length || 0})
+            <Zap size={12} strokeWidth={2.2} aria-hidden="true" />
+            Action Blueprint ({synthesis?.actionBlueprint.length || 0})
           </button>
           <button
             type="button"
+            className={`mg-modal-tab ${activeTab === "markdown" ? "is-active" : ""}`}
             onClick={() => setActiveTab("markdown")}
-            style={{
-              padding: "10px 18px",
-              fontFamily: "var(--mono)",
-              fontSize: "10.5px",
-              fontWeight: 800,
-              letterSpacing: "0.1em",
-              border: "none",
-              background: activeTab === "markdown" ? "var(--card)" : "transparent",
-              color: "var(--ink)",
-              cursor: "pointer",
-            }}
           >
-            📋 RAW MARKDOWN
+            <FileText size={12} strokeWidth={2.2} aria-hidden="true" />
+            Raw Markdown
           </button>
         </div>
 
-        {/* Content Body */}
-        <div style={{ padding: "24px", overflowY: "auto", flex: 1 }}>
+        <div className="mg-modal-body">
           {loading ? (
-            <div style={{ padding: "60px 20px", textAlign: "center" }}>
-              <div style={{ fontFamily: "var(--display)", fontSize: "24px", fontWeight: 800, marginBottom: "8px" }}>
-                Synthesizing Marginalia...
-              </div>
-              <div style={{ fontFamily: "var(--mono)", fontSize: "11px", opacity: 0.65 }}>
+            <div className="mg-empty-box" style={{ margin: 0 }}>
+              <Loader2 size={20} className="mg-spin" aria-hidden="true" />
+              <h3 className="mg-empty-title" style={{ fontSize: "19px" }}>
+                Synthesizing Marginalia
+              </h3>
+              <p className="mg-empty-copy">
                 Distilling quotes, reflections, counter-arguments, and action steps into an editorial zine.
-              </div>
+              </p>
             </div>
           ) : !synthesis ? (
-            <div style={{ padding: "40px 20px", textAlign: "center" }}>
-              <p>No synthesis generated yet.</p>
+            <div className="mg-empty-box" style={{ margin: 0 }}>
+              <p className="mg-empty-copy">No synthesis generated yet.</p>
             </div>
           ) : activeTab === "zine" ? (
-            <div>
-              <div style={{ marginBottom: "24px" }}>
-                <h1 style={{ fontFamily: "var(--display)", fontSize: "28px", fontWeight: 800, lineHeight: 1.1, margin: 0 }}>
+            <>
+              <div>
+                <h2 className="mg-studio-title" style={{ fontSize: "26px" }}>
                   {synthesis.zineTitle}
-                </h1>
-                <p style={{ fontFamily: "var(--quote)", fontStyle: "italic", fontSize: "16px", opacity: 0.8, marginTop: "6px" }}>
-                  {synthesis.subtitle}
-                </p>
+                </h2>
+                <div className="mg-studio-author">{synthesis.subtitle}</div>
               </div>
 
-              {/* Core Thesis Box */}
-              <div
-                style={{
-                  background: "var(--shade)",
-                  border: "2px solid var(--ink)",
-                  padding: "18px 20px",
-                  marginBottom: "28px",
-                  boxShadow: "4px 4px 0 var(--ink)",
-                }}
-              >
-                <div style={{ fontFamily: "var(--mono)", fontSize: "9.5px", fontWeight: 800, letterSpacing: "0.14em", marginBottom: "8px" }}>
-                  CORE THESIS REFRAME
-                </div>
-                <p style={{ fontFamily: "var(--body)", fontSize: "15px", lineHeight: 1.6, margin: 0 }}>
+              <section className="mg-panel">
+                <span className="mg-label" style={{ marginBottom: 0 }}>
+                  Core Thesis Reframe
+                </span>
+                <p className="mg-note-body" style={{ margin: 0 }}>
                   {synthesis.thesisReframe}
                 </p>
+              </section>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <span className="mg-label" style={{ marginBottom: 0 }}>
+                  Conceptual Breakthroughs
+                </span>
+                {synthesis.keyTakeaways.map((takeaway, idx) => (
+                  <div key={idx} className="mg-panel mg-panel--paper">
+                    <div style={{ fontFamily: "var(--display)", fontSize: "16px", fontWeight: 800 }}>
+                      {idx + 1}. {takeaway.concept}
+                    </div>
+                    <p className="mg-note-body" style={{ margin: 0 }}>
+                      {takeaway.synthesis}
+                    </p>
+                    {takeaway.anchorQuote && (
+                      <blockquote className="mg-quote-block" style={{ fontSize: "14.5px" }}>
+                        &ldquo;{takeaway.anchorQuote}&rdquo;
+                      </blockquote>
+                    )}
+                  </div>
+                ))}
               </div>
 
-              {/* Key Takeaways */}
-              <div style={{ marginBottom: "28px" }}>
-                <h3 style={{ fontFamily: "var(--mono)", fontSize: "12px", fontWeight: 800, letterSpacing: "0.14em", marginBottom: "14px" }}>
-                  CONCEPTUAL BREAKTHROUGHS
-                </h3>
-                <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-                  {synthesis.keyTakeaways.map((takeaway, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        border: "2px solid var(--ink)",
-                        background: "var(--card)",
-                        padding: "16px",
-                        boxShadow: "3px 3px 0 var(--ink)",
-                      }}
-                    >
-                      <div style={{ fontFamily: "var(--display)", fontSize: "16px", fontWeight: 800, marginBottom: "6px" }}>
-                        {idx + 1}. {takeaway.concept}
-                      </div>
-                      <p style={{ fontFamily: "var(--body)", fontSize: "14.5px", lineHeight: 1.5, margin: 0, opacity: 0.9 }}>
-                        {takeaway.synthesis}
-                      </p>
-                      {takeaway.anchorQuote && (
-                        <blockquote
-                          style={{
-                            margin: "10px 0 0",
-                            paddingLeft: "12px",
-                            borderLeft: "3px solid var(--yellow)",
-                            fontFamily: "var(--quote)",
-                            fontStyle: "italic",
-                            fontSize: "14px",
-                            opacity: 0.85,
-                          }}
-                        >
-                          "{takeaway.anchorQuote}"
-                        </blockquote>
-                      )}
-                    </div>
-                  ))}
+              <section className="mg-panel">
+                <span className="mg-label" style={{ marginBottom: 0 }}>
+                  Evolution of Thought Across Chapters
+                </span>
+                <p className="mg-note-body" style={{ margin: 0 }}>
+                  {synthesis.evolutionOfThought}
+                </p>
+              </section>
+            </>
+          ) : activeTab === "blueprint" ? (
+            <>
+              <div>
+                <h2 className="mg-studio-title" style={{ fontSize: "22px" }}>
+                  30-Day Implementation Blueprint
+                </h2>
+                <div className="mg-subribbon-meta">
+                  Actionable playbooks, recurring rituals, and immediate todos from your notes.
                 </div>
               </div>
 
-              {/* Evolution of Thought */}
-              <div style={{ marginBottom: "28px" }}>
-                <h3 style={{ fontFamily: "var(--mono)", fontSize: "12px", fontWeight: 800, letterSpacing: "0.14em", marginBottom: "10px" }}>
-                  EVOLUTION OF THOUGHT ACROSS CHAPTERS
-                </h3>
-                <p style={{ fontFamily: "var(--body)", fontSize: "15px", lineHeight: 1.65, opacity: 0.9 }}>
-                  {synthesis.evolutionOfThought}
-                </p>
-              </div>
-            </div>
-          ) : activeTab === "blueprint" ? (
-            <div>
-              <div style={{ marginBottom: "20px" }}>
-                <h2 style={{ fontFamily: "var(--display)", fontSize: "22px", fontWeight: 800, margin: 0 }}>
-                  30-Day Implementation Blueprint
-                </h2>
-                <p style={{ fontFamily: "var(--mono)", fontSize: "11px", opacity: 0.7, marginTop: "4px" }}>
-                  Actionable playbooks, recurring rituals, and immediate todos extracted from your application notes.
-                </p>
-              </div>
-
-              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 {synthesis.actionBlueprint.map((item, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      border: "2px solid var(--ink)",
-                      background: "var(--card)",
-                      padding: "16px 18px",
-                      boxShadow: "3px 3px 0 var(--ink)",
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: "14px",
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontFamily: "var(--mono)",
-                        fontSize: "9px",
-                        fontWeight: 800,
-                        padding: "3px 7px",
-                        border: "1.5px solid var(--ink)",
-                        background:
-                          item.type === "HABIT" ? "var(--lime)" : item.type === "PLAYBOOK" ? "var(--yellow)" : "var(--shade)",
-                        color: "#0A0A0A",
-                      }}
-                    >
-                      {item.type}
-                    </span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontFamily: "var(--body)", fontWeight: 700, fontSize: "15px" }}>
-                        {item.title}
-                      </div>
-                      <div style={{ fontFamily: "var(--body)", fontSize: "13.5px", opacity: 0.85, marginTop: "4px" }}>
-                        {item.description}
-                      </div>
-                      {item.frequency && (
-                        <div style={{ fontFamily: "var(--mono)", fontSize: "9.5px", fontWeight: 700, opacity: 0.65, marginTop: "6px" }}>
-                          🔁 Frequency: {item.frequency}
+                  <div key={idx} className="mg-panel mg-panel--paper">
+                    <div className="mg-field-group" style={{ alignItems: "flex-start" }}>
+                      <span
+                        className={`mg-cat-pill ${
+                          item.type === "HABIT"
+                            ? "mg-cat-pill--tactic"
+                            : item.type === "PLAYBOOK"
+                            ? "mg-cat-pill--historical"
+                            : ""
+                        }`}
+                      >
+                        {item.type}
+                      </span>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 700, fontSize: "15px" }}>{item.title}</div>
+                        <div className="mg-note-body" style={{ marginTop: "4px" }}>
+                          {item.description}
                         </div>
-                      )}
+                        {item.frequency && (
+                          <div className="mg-subribbon-meta" style={{ marginTop: "6px" }}>
+                            <Repeat size={11} strokeWidth={2.2} style={{ verticalAlign: "-1px", marginRight: "4px" }} aria-hidden="true" />
+                            Frequency: {item.frequency}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
+            </>
           ) : (
-            <div>
-              <pre
-                style={{
-                  fontFamily: "var(--mono)",
-                  fontSize: "12px",
-                  lineHeight: 1.6,
-                  whiteSpace: "pre-wrap",
-                  background: "var(--shade)",
-                  padding: "16px",
-                  border: "2px solid var(--ink)",
-                  margin: 0,
-                }}
-              >
-                {synthesis.markdownZine}
-              </pre>
-            </div>
+            <pre className="mg-code-pre" style={{ background: "var(--cream)", color: "var(--ink)" }}>
+              {synthesis.markdownZine}
+            </pre>
           )}
         </div>
 
-        {/* Footer Actions */}
         {synthesis && (
-          <div
-            style={{
-              padding: "14px 22px",
-              borderTop: "var(--b) solid var(--ink)",
-              background: "var(--card)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: "10px",
-            }}
-          >
-            <button
-              type="button"
-              onClick={handleCopyMarkdown}
-              style={{
-                fontFamily: "var(--mono)",
-                fontSize: "10px",
-                fontWeight: 800,
-                padding: "8px 14px",
-                border: "2px solid var(--ink)",
-                background: "var(--shade)",
-                color: "var(--ink)",
-                cursor: "pointer",
-              }}
-            >
-              {copied ? "✓ COPIED!" : "📋 COPY MARKDOWN"}
+          <div className="mg-modal-foot">
+            <button type="button" className="mg-btn mg-btn--sm" onClick={handleCopyMarkdown}>
+              {copied ? (
+                <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+              ) : (
+                <Copy size={12} strokeWidth={2.2} aria-hidden="true" />
+              )}
+              {copied ? "Copied" : "Copy Markdown"}
             </button>
 
-            <div style={{ display: "flex", gap: "10px" }}>
+            <div className="mg-field-group">
               <button
                 type="button"
+                className={`mg-btn mg-btn--sm ${promotedTil ? "mg-btn--mint" : "mg-btn--primary"}`}
                 onClick={handlePromoteToTil}
                 disabled={promotedTil}
-                style={{
-                  fontFamily: "var(--mono)",
-                  fontSize: "10px",
-                  fontWeight: 800,
-                  padding: "8px 16px",
-                  border: "2px solid var(--ink)",
-                  background: promotedTil ? "var(--lime)" : "var(--yellow)",
-                  color: "#0A0A0A",
-                  boxShadow: "3px 3px 0 var(--ink)",
-                  cursor: promotedTil ? "default" : "pointer",
-                }}
               >
-                {promotedTil ? "✓ SAVED TO TIL CODEX" : "🔮 PROMOTE TO TIL CODEX"}
+                {promotedTil ? (
+                  <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                ) : (
+                  <Sparkles size={12} strokeWidth={2.2} aria-hidden="true" />
+                )}
+                {promotedTil ? "Saved to TIL Codex" : "Promote to TIL Codex"}
               </button>
 
               <button
                 type="button"
+                className={`mg-btn mg-btn--sm ${promotedTodos ? "mg-btn--mint" : ""}`}
                 onClick={handleAddTodos}
                 disabled={promotedTodos || synthesis.actionBlueprint.length === 0}
-                style={{
-                  fontFamily: "var(--mono)",
-                  fontSize: "10px",
-                  fontWeight: 800,
-                  padding: "8px 16px",
-                  border: "2px solid var(--ink)",
-                  background: promotedTodos ? "var(--lime)" : "var(--ink)",
-                  color: promotedTodos ? "#0A0A0A" : "var(--paper)",
-                  boxShadow: "3px 3px 0 var(--ink)",
-                  cursor: promotedTodos ? "default" : "pointer",
-                }}
               >
-                {promotedTodos ? "✓ ACTIONS ADDED TO TODOS" : "⚡ ADD ALL ACTIONS TO TODOS"}
+                {promotedTodos ? (
+                  <Check size={12} strokeWidth={2.2} aria-hidden="true" />
+                ) : (
+                  <Zap size={12} strokeWidth={2.2} aria-hidden="true" />
+                )}
+                {promotedTodos ? "Actions Added to Todos" : "Add All Actions to Todos"}
               </button>
             </div>
           </div>

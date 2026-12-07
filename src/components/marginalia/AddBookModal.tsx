@@ -1,26 +1,19 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { BookFormat, BookMotif, BookRow } from "@/db/schema";
+import { Check, ChevronDown, ChevronUp, Loader2, Plus, Sparkles, X, Zap } from "lucide-react";
+import { BookFormat, BookMotif, BookRow, BookStatus } from "@/db/schema";
 import { EDITORIAL_PALETTE, MOTIFS, seedHouseStyle } from "@/lib/marginalia/houseMotifs";
 import { HouseCover } from "./HouseCover";
 import { PosterCover } from "./PosterCover";
-import { playSound } from "@/lib/sound";
-
 import { ChapterItem } from "@/lib/marginalia/types";
-import { BookStatus } from "@/db/schema";
+import { playSound } from "@/lib/sound";
 
 interface AddBookModalProps {
   isOpen: boolean;
   initialStatus?: BookStatus;
   onClose: () => void;
   onBookCreated: (newBook: BookRow) => void;
-}
-
-interface CoverCandidate {
-  source: string;
-  url: string;
-  label: string;
 }
 
 export const AddBookModal: React.FC<AddBookModalProps> = ({
@@ -39,27 +32,22 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
   const [audioDuration, setAudioDuration] = useState("");
   const [customCoverUrl, setCustomCoverUrl] = useState("");
 
-  // Chapters & Table of Contents State
   const [chapters, setChapters] = useState<ChapterItem[]>([]);
   const [loadingChapters, setLoadingChapters] = useState(false);
   const [showTocDrawer, setShowTocDrawer] = useState(false);
 
-  // House Styling choices
   const [selectedAccent, setSelectedAccent] = useState("#7B5CF0");
   const [selectedFg, setSelectedFg] = useState("#FFFFFF");
   const [selectedMotif, setSelectedMotif] = useState<BookMotif>("arcs");
 
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
   const [coverSource, setCoverSource] = useState<string>("HOUSE");
-  const [candidates, setCandidates] = useState<CoverCandidate[]>([]);
   const [autoDetectedNotice, setAutoDetectedNotice] = useState<string | null>(null);
   const [lookingUp, setLookingUp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // AI Cover Alchemist State
   const [alchemistSvg, setAlchemistSvg] = useState<string | null>(null);
-  const [alchemistPrompt, setAlchemistPrompt] = useState("");
   const [alchemistLoading, setAlchemistLoading] = useState(false);
   const [alchemistEpigraph, setAlchemistEpigraph] = useState<string | null>(null);
 
@@ -81,18 +69,15 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
     setSelectedMotif("arcs");
     setCoverUrl(null);
     setCoverSource("HOUSE");
-    setCandidates([]);
     setAutoDetectedNotice(null);
     setLookingUp(false);
     setSubmitting(false);
     setError(null);
     setAlchemistSvg(null);
-    setAlchemistPrompt("");
     setAlchemistLoading(false);
     setAlchemistEpigraph(null);
   }, [initialStatus]);
 
-  // Reset form whenever modal opens
   useEffect(() => {
     if (isOpen) {
       resetForm();
@@ -137,6 +122,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
       return;
     }
     try {
+      setAlchemistLoading(true);
       const bookChapters = chapters.map((c) => c.title).filter(Boolean);
       const res = await fetch("/api/books/generate-cover", {
         method: "POST",
@@ -144,7 +130,6 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
         body: JSON.stringify({
           title,
           author: author.trim() || undefined,
-          userPrompt: alchemistPrompt.trim() || undefined,
           chapters: bookChapters.length > 0 ? bookChapters : undefined,
         }),
       });
@@ -156,7 +141,9 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
         if (generated.accentColor) setSelectedAccent(generated.accentColor);
         if (generated.fgColor) setSelectedFg(generated.fgColor);
         if (generated.epigraph) setAlchemistEpigraph(generated.epigraph);
-        const svgDataUri = generated.dataUri || `data:image/svg+xml;utf8,${encodeURIComponent(generated.svgMarkup)}`;
+        const svgDataUri =
+          generated.dataUri ||
+          `data:image/svg+xml;utf8,${encodeURIComponent(generated.svgMarkup)}`;
         setCoverUrl(svgDataUri);
         setCustomCoverUrl(svgDataUri);
         setCoverSource("ALCHEMIST");
@@ -171,7 +158,6 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
 
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Auto-seed house style when title or author changes
   useEffect(() => {
     if (!title.trim()) return;
     const seeded = seedHouseStyle(title, author);
@@ -180,7 +166,6 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
     setSelectedMotif(seeded.motif);
   }, [title, author]);
 
-  // Debounced cover candidate & metadata lookup
   useEffect(() => {
     if (!isOpen || !title.trim()) return;
 
@@ -204,35 +189,22 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
           const data = await res.json();
           setCoverUrl(data.best?.coverUrl || null);
           setCoverSource(data.best?.coverSource || "HOUSE");
-          setCandidates(data.candidates || []);
 
           const meta = data.metadata;
           if (meta) {
-            if (meta.pageCount) {
-              setTotalPages(String(meta.pageCount));
-            }
-            if (meta.chapterCount) {
-              setTotalChapters(String(meta.chapterCount));
-            }
-            if (meta.audioDuration) {
-              setAudioDuration(meta.audioDuration);
-            }
-            if (meta.suggestedAuthor && !author.trim()) {
-              setAuthor(meta.suggestedAuthor);
-            }
-            if (meta.suggestedIsbn && !isbn.trim()) {
-              setIsbn(meta.suggestedIsbn);
-            }
-            if (meta.chapters && meta.chapters.length > 0) {
-              setChapters(meta.chapters);
-            }
+            if (meta.pageCount) setTotalPages(String(meta.pageCount));
+            if (meta.chapterCount) setTotalChapters(String(meta.chapterCount));
+            if (meta.audioDuration) setAudioDuration(meta.audioDuration);
+            if (meta.suggestedAuthor && !author.trim()) setAuthor(meta.suggestedAuthor);
+            if (meta.suggestedIsbn && !isbn.trim()) setIsbn(meta.suggestedIsbn);
+            if (meta.chapters && meta.chapters.length > 0) setChapters(meta.chapters);
 
             const notices: string[] = [];
             if (meta.pageCount) notices.push(`${meta.pageCount} pages`);
             if (meta.chapterCount) notices.push(`${meta.chapterCount} chapters`);
             if (meta.audioDuration) notices.push(`${meta.audioDuration} audio`);
             if (notices.length > 0) {
-              setAutoDetectedNotice(`✓ Found: ${notices.join(" · ")}`);
+              setAutoDetectedNotice(`Matched: ${notices.join(" · ")}`);
             }
           }
         }
@@ -301,457 +273,208 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
   };
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(10, 10, 10, 0.75)",
-        backdropFilter: "blur(4px)",
-        zIndex: 9999,
-        display: "grid",
-        placeItems: "center",
-        padding: "16px",
-      }}
-      onClick={onClose}
-    >
-      <div
-        style={{
-          background: "var(--card)",
-          border: "var(--b) solid var(--ink)",
-          boxShadow: "8px 8px 0 var(--ink)",
-          maxWidth: "680px",
-          width: "100%",
-          maxHeight: "92vh",
-          overflowY: "auto",
-          padding: "0",
-          display: "flex",
-          flexDirection: "column",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "14px 20px",
-            borderBottom: "2px solid var(--ink)",
-            background: "var(--shelf)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span
-              style={{
-                fontFamily: "var(--mono)",
-                fontSize: "10px",
-                fontWeight: 900,
-                letterSpacing: "0.14em",
-                background: "var(--yellow)",
-                padding: "3px 7px",
-                border: "1.5px solid var(--ink)",
-                boxShadow: "1.5px 1.5px 0 var(--ink)",
-              }}
-            >
-              📚 BINDERY
-            </span>
-            <span
-              style={{
-                fontFamily: "var(--mono)",
-                fontSize: "11px",
-                fontWeight: 800,
-                letterSpacing: "0.1em",
-              }}
-            >
-              ADD A NEW VOLUME
+    <div className="mg-modal-backdrop" onClick={onClose}>
+      <div className="mg-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Bind New Volume">
+        <div className="mg-modal-head">
+          <div className="mg-modal-title-group">
+            <h2 className="mg-modal-title">Bind New Volume</h2>
+            <span className="mg-modal-subtitle">
+              Catalog metadata, jacket resolution, and initial table of contents
             </span>
           </div>
 
           <button
             type="button"
+            className="mg-btn mg-btn--sm mg-btn--rev"
             onClick={onClose}
-            style={{
-              background: "var(--card)",
-              border: "1.5px solid var(--ink)",
-              fontFamily: "var(--mono)",
-              fontSize: "12px",
-              fontWeight: 900,
-              width: "26px",
-              height: "26px",
-              cursor: "pointer",
-            }}
+            aria-label="Close modal"
           >
-            ✕
+            <X size={14} strokeWidth={2.2} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ padding: "20px 24px" }}>
+        <form onSubmit={handleSubmit} className="mg-modal-body">
           {error && (
-            <div
-              style={{
-                padding: "8px 12px",
-                background: "var(--shelf)",
-                border: "1.5px solid var(--pink)",
-                color: "var(--pink)",
-                fontFamily: "var(--mono)",
-                fontSize: "11px",
-                fontWeight: 800,
-                marginBottom: "16px",
-              }}
-            >
-              {error}
+            <div className="mg-panel" style={{ borderColor: "var(--pink)", padding: "10px 14px" }}>
+              <span className="mg-subribbon-meta">{error}</span>
             </div>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 180px", gap: "24px" }}>
+          <div className="mg-add-grid">
             {/* Left Inputs */}
-            <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "14px", minWidth: 0 }}>
               <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontFamily: "var(--mono)",
-                    fontSize: "10px",
-                    fontWeight: 800,
-                    letterSpacing: "0.12em",
-                    marginBottom: "4px",
-                  }}
-                >
-                  TITLE *
-                </label>
+                <label className="mg-label" htmlFor="mg-add-title">Title *</label>
                 <input
+                  id="mg-add-title"
                   type="text"
+                  className="mg-input"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Designing Data-Intensive Applications"
                   required
-                  style={{
-                    width: "100%",
-                    padding: "8px 12px",
-                    fontFamily: "var(--body)",
-                    fontSize: "14px",
-                    border: "2px solid var(--ink)",
-                    background: "var(--paper)",
-                    color: "var(--ink)",
-                  }}
                 />
               </div>
 
               <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontFamily: "var(--mono)",
-                    fontSize: "10px",
-                    fontWeight: 800,
-                    letterSpacing: "0.12em",
-                    marginBottom: "4px",
-                  }}
-                >
-                  AUTHOR
-                </label>
+                <label className="mg-label" htmlFor="mg-add-author">Author</label>
                 <input
+                  id="mg-add-author"
                   type="text"
+                  className="mg-input"
                   value={author}
                   onChange={(e) => setAuthor(e.target.value)}
                   placeholder="e.g. Martin Kleppmann"
-                  style={{
-                    width: "100%",
-                    padding: "8px 12px",
-                    fontFamily: "var(--body)",
-                    fontSize: "14px",
-                    border: "2px solid var(--ink)",
-                    background: "var(--paper)",
-                    color: "var(--ink)",
-                  }}
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div className="mg-two-col">
                 <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontFamily: "var(--mono)",
-                      fontSize: "10px",
-                      fontWeight: 800,
-                      letterSpacing: "0.12em",
-                      marginBottom: "4px",
-                    }}
-                  >
-                    SHELF PLACEMENT
-                  </label>
+                  <label className="mg-label" htmlFor="mg-add-status">Shelf Placement</label>
                   <select
+                    id="mg-add-status"
+                    className="mg-select"
                     value={status}
                     onChange={(e) => setStatus(e.target.value as BookStatus)}
-                    style={{
-                      width: "100%",
-                      padding: "8px 10px",
-                      fontFamily: "var(--mono)",
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      border: "2px solid var(--ink)",
-                      background: "var(--paper)",
-                      color: "var(--ink)",
-                    }}
                   >
-                    <option value="READING">⚡ CURRENTLY READING</option>
-                    <option value="UNSTARTED">⏳ QUEUE / TO READ</option>
-                    <option value="FINISHED">🏆 FINISHED / ARCHIVED</option>
+                    <option value="READING">Currently Reading</option>
+                    <option value="UNSTARTED">Queue / To Read</option>
+                    <option value="FINISHED">Finished / Archived</option>
                   </select>
                 </div>
 
                 <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontFamily: "var(--mono)",
-                      fontSize: "10px",
-                      fontWeight: 800,
-                      letterSpacing: "0.12em",
-                      marginBottom: "4px",
-                    }}
-                  >
-                    FORMAT
-                  </label>
+                  <label className="mg-label" htmlFor="mg-add-format">Format</label>
                   <select
+                    id="mg-add-format"
+                    className="mg-select"
                     value={format}
                     onChange={(e) => setFormat(e.target.value as BookFormat)}
-                    style={{
-                      width: "100%",
-                      padding: "8px 10px",
-                      fontFamily: "var(--mono)",
-                      fontSize: "11px",
-                      fontWeight: 700,
-                      border: "2px solid var(--ink)",
-                      background: "var(--paper)",
-                      color: "var(--ink)",
-                    }}
                   >
-                    <option value="AUDIO">🎧 AUDIOBOOK</option>
-                    <option value="PHYSICAL">📖 PHYSICAL / PRINT</option>
-                    <option value="EBOOK">📱 EBOOK</option>
+                    <option value="AUDIO">Audiobook</option>
+                    <option value="PHYSICAL">Physical / Print</option>
+                    <option value="EBOOK">Ebook</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontFamily: "var(--mono)",
-                    fontSize: "10px",
-                    fontWeight: 800,
-                    letterSpacing: "0.12em",
-                    marginBottom: "4px",
-                  }}
-                >
-                  ISBN / OLID (OPTIONAL)
-                </label>
+                <label className="mg-label" htmlFor="mg-add-isbn">ISBN / OLID (Optional)</label>
                 <input
+                  id="mg-add-isbn"
                   type="text"
+                  className="mg-input"
                   value={isbn}
                   onChange={(e) => setIsbn(e.target.value)}
                   placeholder="9781449373320"
-                  style={{
-                    width: "100%",
-                    padding: "8px 10px",
-                    fontFamily: "var(--mono)",
-                    fontSize: "12px",
-                    border: "2px solid var(--ink)",
-                    background: "var(--paper)",
-                    color: "var(--ink)",
-                  }}
                 />
               </div>
 
               {autoDetectedNotice && (
-                <div
-                  style={{
-                    padding: "4px 8px",
-                    background: "var(--lime)",
-                    border: "1.5px solid var(--ink)",
-                    fontFamily: "var(--mono)",
-                    fontSize: "9.5px",
-                    fontWeight: 800,
-                    letterSpacing: "0.08em",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "6px",
-                  }}
-                >
+                <div className="mg-cat-pill mg-cat-pill--tactic" style={{ justifyContent: "flex-start" }}>
+                  <Check size={12} strokeWidth={2.2} aria-hidden="true" />
                   <span>{autoDetectedNotice}</span>
                 </div>
               )}
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div className="mg-two-col">
                 <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontFamily: "var(--mono)",
-                      fontSize: "10px",
-                      fontWeight: 800,
-                      letterSpacing: "0.12em",
-                      marginBottom: "4px",
-                    }}
-                  >
-                    TOTAL CHAPTERS
-                  </label>
+                  <label className="mg-label" htmlFor="mg-add-chapters">Total Chapters</label>
                   <input
+                    id="mg-add-chapters"
                     type="number"
-                    min="1"
+                    min={1}
+                    className="mg-input"
                     value={totalChapters}
                     onChange={(e) => setTotalChapters(e.target.value)}
-                    style={{
-                      width: "100%",
-                      padding: "8px 10px",
-                      fontFamily: "var(--mono)",
-                      fontSize: "12px",
-                      border: "2px solid var(--ink)",
-                      background: "var(--paper)",
-                      color: "var(--ink)",
-                    }}
                   />
-                  <div style={{ display: "flex", gap: "6px", marginTop: "6px", flexWrap: "wrap" }}>
+                  <div className="mg-field-group" style={{ marginTop: "6px" }}>
                     <button
                       type="button"
+                      className="mg-btn mg-btn--sm"
                       onClick={handleFetchChapters}
                       disabled={loadingChapters || !title.trim()}
-                      style={{
-                        fontFamily: "var(--mono)",
-                        fontSize: "9px",
-                        fontWeight: 800,
-                        padding: "3px 6px",
-                        background: "var(--shade)",
-                        border: "1px solid var(--ink)",
-                        cursor: "pointer",
-                      }}
                     >
-                      {loadingChapters ? "⏳ RESOLVING..." : "⚡ AUTO-DETECT TOC"}
+                      {loadingChapters ? (
+                        <Loader2 size={11} className="mg-spin" aria-hidden="true" />
+                      ) : (
+                        <Zap size={11} strokeWidth={2.2} aria-hidden="true" />
+                      )}
+                      {loadingChapters ? "Resolving..." : "Auto-Detect TOC"}
                     </button>
+
                     {chapters.length > 0 && (
                       <button
                         type="button"
+                        className="mg-btn mg-btn--sm mg-btn--primary"
                         onClick={() => setShowTocDrawer(!showTocDrawer)}
-                        style={{
-                          fontFamily: "var(--mono)",
-                          fontSize: "9px",
-                          fontWeight: 800,
-                          padding: "3px 6px",
-                          background: "var(--yellow)",
-                          color: "#0A0A0A",
-                          border: "1px solid var(--ink)",
-                          cursor: "pointer",
-                        }}
                       >
-                        {showTocDrawer ? "▲ HIDE TOC" : `▼ TOC (${chapters.length})`}
+                        {showTocDrawer ? (
+                          <ChevronUp size={11} strokeWidth={2.2} aria-hidden="true" />
+                        ) : (
+                          <ChevronDown size={11} strokeWidth={2.2} aria-hidden="true" />
+                        )}
+                        TOC ({chapters.length})
                       </button>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <label
-                    style={{
-                      display: "block",
-                      fontFamily: "var(--mono)",
-                      fontSize: "10px",
-                      fontWeight: 800,
-                      letterSpacing: "0.12em",
-                      marginBottom: "4px",
-                    }}
-                  >
-                    {format === "AUDIO" ? "DURATION (HH:MM)" : "TOTAL PAGES"}
+                  <label className="mg-label" htmlFor="mg-add-length">
+                    {format === "AUDIO" ? "Duration (HH:MM)" : "Total Pages"}
                   </label>
                   {format === "AUDIO" ? (
                     <input
+                      id="mg-add-length"
                       type="text"
+                      className="mg-input"
                       value={audioDuration}
                       onChange={(e) => setAudioDuration(e.target.value)}
                       placeholder="14:35"
-                      style={{
-                        width: "100%",
-                        padding: "8px 10px",
-                        fontFamily: "var(--mono)",
-                        fontSize: "12px",
-                        border: "2px solid var(--ink)",
-                        background: "var(--paper)",
-                        color: "var(--ink)",
-                      }}
                     />
                   ) : (
                     <input
+                      id="mg-add-length"
                       type="number"
-                      min="1"
+                      min={1}
+                      className="mg-input"
                       value={totalPages}
                       onChange={(e) => setTotalPages(e.target.value)}
                       placeholder="380"
-                      style={{
-                        width: "100%",
-                        padding: "8px 10px",
-                        fontFamily: "var(--mono)",
-                        fontSize: "12px",
-                        border: "2px solid var(--ink)",
-                        background: "var(--paper)",
-                        color: "var(--ink)",
-                      }}
                     />
                   )}
                 </div>
               </div>
 
-              {/* Expandable Table of Contents Preview Drawer */}
               {showTocDrawer && chapters.length > 0 && (
-                <div
-                  style={{
-                    background: "var(--card)",
-                    border: "2px solid var(--ink)",
-                    padding: "12px",
-                    maxHeight: "180px",
-                    overflowY: "auto",
-                    boxShadow: "3px 3px 0 var(--ink)",
-                  }}
-                >
-                  <div
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      marginBottom: "8px",
-                    }}
-                  >
-                    <span style={{ fontFamily: "var(--mono)", fontSize: "9.5px", fontWeight: 800, letterSpacing: "0.1em" }}>
-                      TABLE OF CONTENTS ({chapters.length} CHAPTERS)
+                <div className="mg-panel" style={{ padding: "12px", maxHeight: "190px", overflowY: "auto" }}>
+                  <div className="mg-desk-block-head">
+                    <span className="mg-label" style={{ marginBottom: 0 }}>
+                      Table of Contents ({chapters.length})
                     </span>
                     <button
                       type="button"
+                      className="mg-btn mg-btn--sm mg-btn--mint"
                       onClick={() => {
                         const nextNum = chapters.length + 1;
                         setChapters([...chapters, { number: nextNum, title: `Chapter ${nextNum}` }]);
                         setTotalChapters(String(nextNum));
                       }}
-                      style={{
-                        fontFamily: "var(--mono)",
-                        fontSize: "9px",
-                        fontWeight: 800,
-                        padding: "2px 6px",
-                        background: "var(--lime)",
-                        border: "1px solid var(--ink)",
-                        cursor: "pointer",
-                      }}
                     >
-                      + ADD CH
+                      <Plus size={11} strokeWidth={2.2} aria-hidden="true" />
+                      Add Chapter
                     </button>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                     {chapters.map((ch, idx) => (
-                      <div key={idx} style={{ display: "flex", gap: "6px", alignItems: "center" }}>
-                        <span style={{ fontFamily: "var(--mono)", fontSize: "10px", fontWeight: 800, width: "38px" }}>
-                          CH {ch.number}
+                      <div key={idx} className="mg-field-group" style={{ flexWrap: "nowrap" }}>
+                        <span className="mg-subribbon-meta tabular-nums" style={{ minWidth: "42px" }}>
+                          Ch {ch.number}
                         </span>
                         <input
                           type="text"
+                          className="mg-input"
                           value={ch.title}
                           onChange={(e) => {
                             const newChs = [...chapters];
@@ -759,31 +482,20 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
                             setChapters(newChs);
                           }}
                           placeholder="Chapter title..."
-                          style={{
-                            flex: 1,
-                            fontFamily: "var(--body)",
-                            fontSize: "12px",
-                            padding: "3px 6px",
-                            border: "1px solid var(--ink)",
-                            background: "var(--paper)",
-                          }}
                         />
                         <button
                           type="button"
+                          className="mg-icon-btn"
                           onClick={() => {
-                            const newChs = chapters.filter((_, i) => i !== idx).map((c, i) => ({ ...c, number: i + 1 }));
+                            const newChs = chapters
+                              .filter((_, i) => i !== idx)
+                              .map((c, i) => ({ ...c, number: i + 1 }));
                             setChapters(newChs);
                             setTotalChapters(String(newChs.length));
                           }}
-                          style={{
-                            background: "none",
-                            border: "none",
-                            cursor: "pointer",
-                            opacity: 0.5,
-                            fontSize: "11px",
-                          }}
+                          aria-label="Remove chapter"
                         >
-                          ✕
+                          <X size={12} strokeWidth={2.2} />
                         </button>
                       </div>
                     ))}
@@ -791,123 +503,59 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
                 </div>
               )}
 
-              {/* Custom Cover URL */}
               <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontFamily: "var(--mono)",
-                    fontSize: "10px",
-                    fontWeight: 800,
-                    letterSpacing: "0.12em",
-                    marginBottom: "4px",
-                  }}
-                >
-                  CUSTOM JACKET URL (OPTIONAL)
-                </label>
+                <label className="mg-label" htmlFor="mg-add-url">Custom Jacket URL (Optional)</label>
                 <input
+                  id="mg-add-url"
                   type="url"
+                  className="mg-input"
                   value={customCoverUrl}
                   onChange={(e) => setCustomCoverUrl(e.target.value)}
                   placeholder="https://..."
-                  style={{
-                    width: "100%",
-                    padding: "8px 10px",
-                    fontFamily: "var(--mono)",
-                    fontSize: "11px",
-                    border: "2px solid var(--ink)",
-                    background: "var(--paper)",
-                    color: "var(--ink)",
-                  }}
                 />
               </div>
 
-              {/* House Edition Customizer */}
               <div>
-                <label
-                  style={{
-                    display: "block",
-                    fontFamily: "var(--mono)",
-                    fontSize: "10px",
-                    fontWeight: 800,
-                    letterSpacing: "0.12em",
-                    marginBottom: "6px",
-                  }}
-                >
-                  HOUSE MOTIF &amp; PALETTE
-                </label>
-                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "8px" }}>
+                <span className="mg-label">House Edition Motif &amp; Palette</span>
+                <div className="mg-field-group" style={{ marginBottom: "8px" }}>
                   {MOTIFS.map((m) => (
                     <button
                       key={m}
                       type="button"
+                      className={`mg-btn mg-btn--sm ${selectedMotif === m ? "mg-btn--primary" : ""}`}
                       onClick={() => setSelectedMotif(m)}
-                      style={{
-                        padding: "3px 8px",
-                        fontFamily: "var(--mono)",
-                        fontSize: "9px",
-                        fontWeight: 800,
-                        border: "1.5px solid var(--ink)",
-                        background: selectedMotif === m ? "var(--ink)" : "var(--card)",
-                        color: selectedMotif === m ? "var(--paper)" : "var(--ink)",
-                        cursor: "pointer",
-                      }}
                     >
-                      {m.toUpperCase()}
+                      {m}
                     </button>
                   ))}
                 </div>
 
-                <div style={{ display: "flex", gap: "5px", flexWrap: "wrap" }}>
+                <div className="mg-field-group">
                   {EDITORIAL_PALETTE.map((p) => (
                     <button
                       key={p.name}
                       type="button"
+                      className={`mg-swatch ${selectedAccent === p.accent ? "is-selected" : ""}`}
                       onClick={() => {
                         setSelectedAccent(p.accent);
                         setSelectedFg(p.fg);
                       }}
-                      style={{
-                        width: "22px",
-                        height: "22px",
-                        background: p.accent,
-                        border: selectedAccent === p.accent ? "3px solid var(--ink)" : "1.5px solid var(--ink)",
-                        boxShadow: selectedAccent === p.accent ? "2px 2px 0 var(--ink)" : "none",
-                        cursor: "pointer",
-                      }}
+                      style={{ background: p.accent }}
                       title={p.name}
+                      aria-label={p.name}
                     />
                   ))}
                 </div>
               </div>
             </div>
 
-            {/* Right Live Preview */}
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-              <div
-                style={{
-                  fontFamily: "var(--mono)",
-                  fontSize: "9.5px",
-                  fontWeight: 800,
-                  letterSpacing: "0.1em",
-                  marginBottom: "8px",
-                  opacity: 0.6,
-                }}
-              >
-                {lookingUp ? "LOOKING UP..." : "COVER PREVIEW"}
-              </div>
+            {/* Right Live Cover Preview */}
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+              <span className="mg-label" style={{ marginBottom: 0 }}>
+                {lookingUp ? "Searching Jackets..." : "Cover Specimen"}
+              </span>
 
-              <div
-                style={{
-                  width: "160px",
-                  aspectRatio: "2/3",
-                  border: "var(--b) solid var(--ink)",
-                  boxShadow: "5px 5px 0 var(--ink)",
-                  position: "relative",
-                  overflow: "hidden",
-                  background: "var(--shade)",
-                }}
-              >
+              <div className="mg-cover-frame" style={{ maxWidth: "168px" }}>
                 {coverSource === "ALCHEMIST" && alchemistSvg ? (
                   <div
                     style={{ width: "100%", height: "100%", position: "absolute", inset: 0 }}
@@ -919,11 +567,7 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
                     author={author || "Author Name"}
                   />
                 ) : coverUrl && coverSource !== "HOUSE" ? (
-                  <img
-                    src={coverUrl}
-                    alt="Cover preview"
-                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                  />
+                  <img src={coverUrl} alt="Cover preview" />
                 ) : (
                   <HouseCover
                     title={title || "TITLE HERE"}
@@ -933,168 +577,72 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
                     motif={selectedMotif}
                   />
                 )}
-                <div className="cv__spine" />
-                <span className="cv__fmt">{format}</span>
+                <div className="mg-cover-spine" aria-hidden="true" />
+                <span className="mg-cover-fmt">{format}</span>
               </div>
 
               {alchemistEpigraph && (
-                <div
-                  style={{
-                    marginTop: "8px",
-                    maxWidth: "160px",
-                    fontFamily: "var(--quote)",
-                    fontStyle: "italic",
-                    fontSize: "11px",
-                    lineHeight: 1.3,
-                    textAlign: "center",
-                    opacity: 0.85,
-                  }}
-                >
-                  "{alchemistEpigraph}"
+                <div className="mg-book-author" style={{ whiteSpace: "normal", textAlign: "center", maxWidth: "168px" }}>
+                  &ldquo;{alchemistEpigraph}&rdquo;
                 </div>
               )}
 
-              {/* Cover Source Selector */}
-              <div style={{ marginTop: "12px", width: "100%" }}>
-                <span
-                  style={{
-                    display: "block",
-                    fontFamily: "var(--mono)",
-                    fontSize: "8.5px",
-                    fontWeight: 800,
-                    opacity: 0.6,
-                    marginBottom: "4px",
-                  }}
+              <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: "5px" }}>
+                <span className="mg-label" style={{ marginBottom: 0 }}>Cover Edition</span>
+                {coverUrl && (
+                  <button
+                    type="button"
+                    className={`mg-btn mg-btn--sm ${
+                      ["JACKET", "OPEN_LIBRARY", "GOOGLE_BOOKS", "ITUNES", "UPLOAD"].includes(coverSource)
+                        ? "mg-btn--primary"
+                        : ""
+                    }`}
+                    onClick={() => setCoverSource("JACKET")}
+                  >
+                    Publisher Jacket
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className={`mg-btn mg-btn--sm ${coverSource === "POSTER" ? "mg-btn--primary" : ""}`}
+                  onClick={() => setCoverSource("POSTER")}
                 >
-                  COVER STYLE:
-                </span>
-                <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                  {coverUrl && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCoverSource("JACKET");
-                      }}
-                      style={{
-                        fontFamily: "var(--mono)",
-                        fontSize: "8.5px",
-                        fontWeight: 800,
-                        padding: "3px 6px",
-                        textAlign: "left",
-                        border: "1px solid var(--ink)",
-                        background: coverSource === "JACKET" || coverSource === "OPEN_LIBRARY" || coverSource === "GOOGLE_BOOKS" || coverSource === "ITUNES" || coverSource === "UPLOAD" ? "var(--yellow)" : "var(--card)",
-                        cursor: "pointer",
-                      }}
-                    >
-                      PUBLISHER JACKET
-                    </button>
+                  Monograph Poster
+                </button>
+
+                <button
+                  type="button"
+                  className={`mg-btn mg-btn--sm ${coverSource === "ALCHEMIST" ? "mg-btn--mint" : ""}`}
+                  onClick={handleAlchemizeCover}
+                  disabled={alchemistLoading}
+                >
+                  {alchemistLoading ? (
+                    <Loader2 size={11} className="mg-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles size={11} strokeWidth={2.2} aria-hidden="true" />
                   )}
+                  {alchemistLoading ? "Alchemizing..." : "AI Dream Cover"}
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCoverSource("POSTER");
-                    }}
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: "8.5px",
-                      fontWeight: 800,
-                      padding: "3px 6px",
-                      textAlign: "left",
-                      border: "1px solid var(--ink)",
-                      background: coverSource === "POSTER" ? "var(--yellow)" : "var(--card)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    POSTER (ILLUSTRATED)
-                  </button>
-
-                  {/* AI Cover Alchemist Generator Button */}
-                  <button
-                    type="button"
-                    onClick={handleAlchemizeCover}
-                    disabled={alchemistLoading}
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: "8.5px",
-                      fontWeight: 800,
-                      padding: "4px 6px",
-                      textAlign: "left",
-                      border: "1.5px solid var(--ink)",
-                      background: coverSource === "ALCHEMIST" ? "var(--lime)" : "var(--yellow)",
-                      color: "#0A0A0A",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {alchemistLoading ? "✨ ALCHEMIZING..." : "✨ AI DREAM COVER"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCoverSource("HOUSE");
-                    }}
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: "8.5px",
-                      fontWeight: 800,
-                      padding: "3px 6px",
-                      textAlign: "left",
-                      border: "1px solid var(--ink)",
-                      background: coverSource === "HOUSE" ? "var(--yellow)" : "var(--card)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    HOUSE EDITION
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  className={`mg-btn mg-btn--sm ${coverSource === "HOUSE" ? "mg-btn--primary" : ""}`}
+                  onClick={() => setCoverSource("HOUSE")}
+                >
+                  House Edition
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Footer Submit */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "10px",
-              marginTop: "24px",
-              paddingTop: "16px",
-              borderTop: "2px solid rgba(10, 10, 10, 0.12)",
-            }}
-          >
-            <button
-              type="button"
-              onClick={onClose}
-              style={{
-                fontFamily: "var(--mono)",
-                fontWeight: 700,
-                fontSize: "11px",
-                padding: "8px 16px",
-                border: "2px solid var(--ink)",
-                background: "var(--card)",
-                cursor: "pointer",
-              }}
-            >
-              CANCEL
+          <div className="mg-modal-foot" style={{ margin: "6px -22px -20px" }}>
+            <button type="button" className="mg-btn" onClick={onClose}>
+              Cancel
             </button>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              style={{
-                fontFamily: "var(--mono)",
-                fontWeight: 800,
-                fontSize: "11px",
-                padding: "8px 18px",
-                border: "2px solid var(--ink)",
-                boxShadow: "2.5px 2.5px 0 var(--ink)",
-                background: "var(--yellow)",
-                color: "var(--ink)",
-                cursor: "pointer",
-              }}
-            >
-              {submitting ? "BINDING..." : "＋ BIND & ADD TO SHELF"}
+            <button type="submit" className="mg-btn mg-btn--primary" disabled={submitting}>
+              <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+              {submitting ? "Binding Volume..." : "Bind & Add to Shelf"}
             </button>
           </div>
         </form>

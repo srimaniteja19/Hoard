@@ -1,13 +1,25 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, Suspense } from "react";
+import {
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  Info,
+  Layers,
+  Loader2,
+  Plus,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 import { AppPage } from "@/components/chrome/AppPage";
 import { AppLoading } from "@/components/chrome/AppLoading";
 import { BookRow, BookStatus } from "@/db/schema";
 import { ShelfGrid, ShelfStatusFilter } from "@/components/marginalia/ShelfGrid";
+import { ReadingDeskInspector } from "@/components/marginalia/ReadingDeskInspector";
 import { AddBookModal } from "@/components/marginalia/AddBookModal";
 import { BookDetailView } from "@/components/marginalia/BookDetailView";
-import { CoverViewMode, PaperTheme, PosterSeries, BookStatsSummary } from "@/lib/marginalia/types";
+import { CoverViewMode, PosterSeries, BookStatsSummary } from "@/lib/marginalia/types";
 import { playSound } from "@/lib/sound";
 
 const SAMPLE_BOOKS = [
@@ -129,32 +141,37 @@ function MarginaliaPageContent() {
   const [books, setBooks] = useState<BookRow[]>([]);
   const [stats, setStats] = useState<BookStatsSummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [paperTheme, setPaperTheme] = useState<PaperTheme>("cream");
   const [coverMode, setCoverMode] = useState<CoverViewMode>("jackets");
   const [posterSeries, setPosterSeries] = useState<PosterSeries>("daylight");
   const [statusFilter, setStatusFilter] = useState<ShelfStatusFilter>("ALL");
   const [addModalStatus, setAddModalStatus] = useState<BookStatus>("READING");
-  const [selectedBook, setSelectedBook] = useState<BookRow | null>(null);
+
+  // previewBookId targets the right-hand Live Reading Desk inspector;
+  // studioBook opens the full BookDetailView studio workbench.
+  const [previewBookId, setPreviewBookId] = useState<string | null>(null);
+  const [studioBook, setStudioBook] = useState<BookRow | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [showProvenance, setShowProvenance] = useState(false);
   const [seeding, setSeeding] = useState(false);
-  const [alchemizingBookId, setAlchemizingBookId] = useState<string | null>(null);
+  const [alchemizingIds, setAlchemizingIds] = useState<Record<string, boolean>>({});
   const [alchemizingAll, setAlchemizingAll] = useState(false);
 
-  // Live shelf status counts
-  const readingCount = useMemo(() => books.filter((b) => b.status === "READING").length, [books]);
-  const queueCount = useMemo(
-    () => books.filter((b) => b.status === "UNSTARTED" || b.status === "WANT_TO_READ" || b.status === "PAUSED").length,
+  const readingCount = useMemo(
+    () => books.filter((b) => b.status === "READING").length,
     [books]
   );
-  const finishedCount = useMemo(() => books.filter((b) => b.status === "FINISHED").length, [books]);
+  const queueCount = useMemo(
+    () => books.filter((b) => b.status === "UNSTARTED").length,
+    [books]
+  );
+  const finishedCount = useMemo(
+    () => books.filter((b) => b.status === "FINISHED").length,
+    [books]
+  );
 
-  // Restore saved theme and mode from localStorage
+  // Restore saved cover presentation preferences
   useEffect(() => {
     try {
-      const savedPaper = localStorage.getItem("hoard-marginalia-paper") as PaperTheme | null;
-      if (savedPaper && ["cream", "sand", "ink"].includes(savedPaper)) {
-        setPaperTheme(savedPaper);
-      }
       const savedMode = localStorage.getItem("hoard-marginalia-cover-mode") as CoverViewMode | null;
       if (savedMode && ["jackets", "poster", "dream", "house"].includes(savedMode)) {
         setCoverMode(savedMode);
@@ -163,6 +180,8 @@ function MarginaliaPageContent() {
       if (savedSeries && ["daylight", "neon", "mixed"].includes(savedSeries)) {
         setPosterSeries(savedSeries);
       }
+      // Clean up any legacy data-paper attribute so global Hoard themes govern cleanly
+      document.documentElement.removeAttribute("data-paper");
     } catch {
       // ignore
     }
@@ -188,20 +207,6 @@ function MarginaliaPageContent() {
     fetchBooks();
   }, [fetchBooks]);
 
-  // Apply paper theme to data-paper attribute & save to localStorage
-  useEffect(() => {
-    document.documentElement.setAttribute("data-paper", paperTheme);
-    try {
-      localStorage.setItem("hoard-marginalia-paper", paperTheme);
-    } catch {
-      // ignore
-    }
-    return () => {
-      document.documentElement.removeAttribute("data-paper");
-    };
-  }, [paperTheme]);
-
-  // Save cover mode to localStorage
   useEffect(() => {
     try {
       localStorage.setItem("hoard-marginalia-cover-mode", coverMode);
@@ -210,7 +215,6 @@ function MarginaliaPageContent() {
     }
   }, [coverMode]);
 
-  // Save poster series to localStorage
   useEffect(() => {
     try {
       localStorage.setItem("hoard-marginalia-poster-series", posterSeries);
@@ -219,13 +223,72 @@ function MarginaliaPageContent() {
     }
   }, [posterSeries]);
 
+  const activePreviewBook = useMemo(() => {
+    if (books.length === 0) return null;
+    if (previewBookId) {
+      const match = books.find((b) => b.id === previewBookId);
+      if (match) return match;
+    }
+    if (statusFilter !== "ALL") {
+      const filteredMatch = books.find((b) => b.status === statusFilter);
+      if (filteredMatch) return filteredMatch;
+    }
+    return books.find((b) => b.status === "READING") || books[0];
+  }, [books, previewBookId, statusFilter]);
+
+  const handleBookUpdated = useCallback((updated: BookRow) => {
+    setBooks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+    setStudioBook((prev) => (prev && prev.id === updated.id ? updated : prev));
+  }, []);
+
+  const handleTryResolveCover = async (book: BookRow) => {
+    try {
+      playSound.click();
+      const res = await fetch("/api/books/lookup-cover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: book.title,
+          author: book.author,
+          isbn: book.isbn || undefined,
+          format: book.format,
+        }),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const candidateUrl = data.best?.coverUrl;
+      const candidateSource = data.best?.coverSource;
+      if (!candidateUrl || candidateSource === "HOUSE") {
+        setStudioBook(book);
+        return;
+      }
+      const patchRes = await fetch(`/api/books/${book.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          coverUrl: candidateUrl,
+          coverSource: candidateSource,
+        }),
+      });
+      if (patchRes.ok) {
+        const updated: BookRow = await patchRes.json();
+        handleBookUpdated(updated);
+        playSound.fileIt();
+      }
+    } catch {
+      setStudioBook(book);
+    }
+  };
+
   const handleGenerateAiCoverForBook = async (book: BookRow) => {
     try {
-      setAlchemizingBookId(book.id);
+      setAlchemizingIds((prev) => ({ ...prev, [book.id]: true }));
       playSound.click();
 
       const bookChapters = Array.isArray(book.chapters)
-        ? (book.chapters as Array<{ title?: string }>).map((c) => c.title || "").filter(Boolean)
+        ? (book.chapters as Array<{ title?: string }>)
+            .map((c) => c.title || "")
+            .filter(Boolean)
         : undefined;
 
       const res = await fetch("/api/books/generate-cover", {
@@ -244,9 +307,12 @@ function MarginaliaPageContent() {
 
       const data = await res.json();
       const generated = data.cover;
-      const svgDataUri = generated.dataUri || `data:image/svg+xml;utf8,${encodeURIComponent(generated.svgMarkup)}`;
+      const svgDataUri =
+        generated.dataUri ||
+        `data:image/svg+xml;utf8,${encodeURIComponent(generated.svgMarkup)}`;
 
-      const originalIsHttp = book.coverUrl && !book.coverUrl.startsWith("data:image/svg+xml");
+      const originalIsHttp =
+        book.coverUrl && !book.coverUrl.startsWith("data:image/svg+xml");
       const patchRes = await fetch(`/api/books/${book.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -261,13 +327,17 @@ function MarginaliaPageContent() {
 
       if (patchRes.ok) {
         const updated: BookRow = await patchRes.json();
-        setBooks((prev) => prev.map((b) => (b.id === book.id ? updated : b)));
+        handleBookUpdated(updated);
         playSound.fileIt();
       }
     } catch {
       // ignore
     } finally {
-      setAlchemizingBookId(null);
+      setAlchemizingIds((prev) => {
+        const next = { ...prev };
+        delete next[book.id];
+        return next;
+      });
     }
   };
 
@@ -282,53 +352,11 @@ function MarginaliaPageContent() {
     try {
       setAlchemizingAll(true);
       playSound.click();
-
       for (const book of ungenerated) {
-        setAlchemizingBookId(book.id);
-        const bookChapters = Array.isArray(book.chapters)
-          ? (book.chapters as Array<{ title?: string }>).map((c) => c.title || "").filter(Boolean)
-          : undefined;
-
-        const res = await fetch("/api/books/generate-cover", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: book.title,
-            author: book.author,
-            description: book.summary?.oneLiner || book.summary?.executiveSummary || undefined,
-            coreThemes: book.summary?.coreThemes || undefined,
-            chapters: bookChapters && bookChapters.length > 0 ? bookChapters : undefined,
-          }),
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          const generated = data.cover;
-          const svgDataUri = generated.dataUri || `data:image/svg+xml;utf8,${encodeURIComponent(generated.svgMarkup)}`;
-
-          const originalIsHttp = book.coverUrl && !book.coverUrl.startsWith("data:image/svg+xml");
-          const patchRes = await fetch(`/api/books/${book.id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              customCoverUrl: svgDataUri,
-              coverUrl: originalIsHttp ? book.coverUrl : svgDataUri,
-              coverSource: originalIsHttp ? book.coverSource : "ALCHEMIST",
-              accentColor: generated.accentColor || book.accentColor,
-              fgColor: generated.fgColor || book.fgColor,
-            }),
-          });
-
-          if (patchRes.ok) {
-            const updated: BookRow = await patchRes.json();
-            setBooks((prev) => prev.map((b) => (b.id === book.id ? updated : b)));
-            playSound.fileIt();
-          }
-        }
+        await handleGenerateAiCoverForBook(book);
       }
     } finally {
       setAlchemizingAll(false);
-      setAlchemizingBookId(null);
     }
   };
 
@@ -353,429 +381,408 @@ function MarginaliaPageContent() {
   };
 
   const totalVols = stats?.totalVolumes || books.length;
-  const totalNotes = stats?.totalNotes || books.reduce((acc, b) => acc + (b.notesCount || 0), 0);
-  const totalPromoted = stats?.totalPromoted || books.reduce((acc, b) => acc + (b.promotedCount || 0), 0);
+  const totalNotes =
+    stats?.totalNotes || books.reduce((acc, b) => acc + (b.notesCount || 0), 0);
+  const totalPromoted =
+    stats?.totalPromoted || books.reduce((acc, b) => acc + (b.promotedCount || 0), 0);
+
+  const safeDivisor = Math.max(1, books.length);
+  const readingShare = (readingCount / safeDivisor) * 100;
+  const queueShare = (queueCount / safeDivisor) * 100;
+  const finishedShare = (finishedCount / safeDivisor) * 100;
 
   return (
-    <AppPage width="wide">
-      <div className="marginalia-wrap">
-        {/* ── DETAIL VIEW OR MAIN SHELF ── */}
-        {selectedBook ? (
-          <BookDetailView
-            book={selectedBook}
-            onBack={() => {
-              setSelectedBook(null);
-              fetchBooks();
-            }}
-            onUpdateBook={(updated) => {
-              setSelectedBook(updated);
-              setBooks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
-            }}
-            onDeleteBook={(deletedId) => {
-              setSelectedBook(null);
-              setBooks((prev) => prev.filter((b) => b.id !== deletedId));
-              fetchBooks();
+    <AppPage variant="flush">
+      <div className="mg-scroll-view">
+        <div className="mg-shell">
+          {studioBook ? (
+            <BookDetailView
+              book={studioBook}
+              coverMode={coverMode}
+              posterSeries={posterSeries}
+              onTryResolveCover={handleTryResolveCover}
+              onBack={() => {
+                setStudioBook(null);
+                fetchBooks();
+              }}
+              onUpdateBook={handleBookUpdated}
+              onDeleteBook={(deletedId) => {
+                setStudioBook(null);
+                if (previewBookId === deletedId) setPreviewBookId(null);
+                setBooks((prev) => prev.filter((b) => b.id !== deletedId));
+                fetchBooks();
+              }}
+            />
+          ) : (
+            <>
+              {/* ── EDITION COMMAND RIBBON ── */}
+              <header className="mg-topbar">
+                <div className="mg-brand">
+                  <h1 className="mg-title">Marginalia</h1>
+                  <div className="mg-tally tabular-nums">
+                    <span>{totalVols} Vol</span>
+                    <span className="mg-tally-sep">/</span>
+                    <span>{totalNotes} Notes</span>
+                    <span className="mg-tally-sep">/</span>
+                    <span>{totalPromoted} Minted</span>
+                  </div>
+                </div>
+
+                <div className="mg-controls">
+                  {/* Status Filter Group */}
+                  <div className="mg-seg" role="group" aria-label="Shelf status filter">
+                    <button
+                      type="button"
+                      className={`mg-seg-btn ${statusFilter === "ALL" ? "is-active" : ""}`}
+                      onClick={() => {
+                        playSound.click();
+                        setStatusFilter("ALL");
+                      }}
+                    >
+                      All <span className="mg-seg-count tabular-nums">{books.length}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`mg-seg-btn ${statusFilter === "READING" ? "is-active" : ""}`}
+                      onClick={() => {
+                        playSound.click();
+                        setStatusFilter("READING");
+                      }}
+                    >
+                      <BookOpen size={12} strokeWidth={2.2} aria-hidden="true" />
+                      Reading <span className="mg-seg-count tabular-nums">{readingCount}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`mg-seg-btn ${statusFilter === "UNSTARTED" ? "is-active" : ""}`}
+                      onClick={() => {
+                        playSound.click();
+                        setStatusFilter("UNSTARTED");
+                      }}
+                    >
+                      <Clock size={12} strokeWidth={2.2} aria-hidden="true" />
+                      Queue <span className="mg-seg-count tabular-nums">{queueCount}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`mg-seg-btn ${statusFilter === "FINISHED" ? "is-active" : ""}`}
+                      onClick={() => {
+                        playSound.click();
+                        setStatusFilter("FINISHED");
+                      }}
+                    >
+                      <CheckCircle2 size={12} strokeWidth={2.2} aria-hidden="true" />
+                      Done <span className="mg-seg-count tabular-nums">{finishedCount}</span>
+                    </button>
+                  </div>
+
+                  {/* Cover View Mode Switcher */}
+                  <div className="mg-seg" role="group" aria-label="Cover edition style">
+                    {(
+                      [
+                        { id: "jackets", label: "Jackets" },
+                        { id: "poster", label: "Monograph" },
+                        { id: "dream", label: "Dream" },
+                        { id: "house", label: "House" },
+                      ] as const
+                    ).map((mode) => (
+                      <button
+                        key={mode.id}
+                        type="button"
+                        className={`mg-seg-btn mg-seg-btn--ink ${
+                          coverMode === mode.id ? "is-active" : ""
+                        }`}
+                        onClick={() => {
+                          playSound.click();
+                          setCoverMode(mode.id);
+                        }}
+                      >
+                        {mode.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="mg-btn mg-btn--sm"
+                    onClick={() => setShowProvenance((prev) => !prev)}
+                    aria-expanded={showProvenance}
+                    title="Inspect cover resolution hierarchy"
+                  >
+                    <Info size={13} strokeWidth={2.2} aria-hidden="true" />
+                    Provenance
+                  </button>
+
+                  <button
+                    type="button"
+                    className="mg-btn mg-btn--primary"
+                    onClick={() => {
+                      playSound.click();
+                      setAddModalStatus("READING");
+                      setIsAddModalOpen(true);
+                    }}
+                  >
+                    <Plus size={14} strokeWidth={2.3} aria-hidden="true" />
+                    Bind Volume
+                  </button>
+                </div>
+              </header>
+
+              {/* Contextual Edition Sub-Ribbon (Monograph Series or Dream Batch Alchemy) */}
+              {(coverMode === "poster" || coverMode === "dream") && (
+                <div className="mg-subribbon">
+                  {coverMode === "poster" ? (
+                    <>
+                      <span className="mg-subribbon-meta">
+                        <Layers size={12} strokeWidth={2.2} style={{ verticalAlign: "-2px", marginRight: "6px" }} aria-hidden="true" />
+                        Poster Monograph Edition
+                      </span>
+                      <div className="mg-seg" role="group" aria-label="Poster series">
+                        {(["daylight", "neon", "mixed"] as PosterSeries[]).map((series) => (
+                          <button
+                            key={series}
+                            type="button"
+                            className={`mg-seg-btn ${posterSeries === series ? "is-active" : ""}`}
+                            onClick={() => {
+                              playSound.click();
+                              setPosterSeries(series);
+                            }}
+                          >
+                            {series}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className="mg-subribbon-meta">
+                        <Sparkles size={12} strokeWidth={2.2} style={{ verticalAlign: "-2px", marginRight: "6px" }} aria-hidden="true" />
+                        AI Dream Generator — bespoke algorithmic or Gemini-painted vector jackets
+                      </span>
+                      <button
+                        type="button"
+                        className="mg-btn mg-btn--sm mg-btn--primary"
+                        onClick={handleGenerateAllAiCovers}
+                        disabled={alchemizingAll || books.length === 0}
+                      >
+                        {alchemizingAll ? (
+                          <Loader2 size={12} className="mg-spin" aria-hidden="true" />
+                        ) : (
+                          <Sparkles size={12} strokeWidth={2.2} aria-hidden="true" />
+                        )}
+                        {alchemizingAll ? "Alchemizing Shelf..." : "Alchemize Missing Covers"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Optional Collapsible Provenance Chain */}
+              {showProvenance && (
+                <section className="mg-provenance" aria-label="Cover resolution provenance">
+                  <div className="mg-provenance-head">
+                    <span>Jacket Resolution Fallback Chain</span>
+                    <button
+                      type="button"
+                      className="mg-btn mg-btn--sm"
+                      onClick={() => setShowProvenance(false)}
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="mg-provenance-grid">
+                    <div className="mg-provenance-row">
+                      <div className="mg-provenance-top">
+                        <span className="mg-provenance-src">01 · Open Library &amp; ISBN</span>
+                        <span className="mg-provenance-badge">Primary</span>
+                      </div>
+                      <div className="mg-provenance-desc">
+                        Resolves canonical ISBN jackets and Open Library works before querying external catalogs.
+                      </div>
+                    </div>
+                    <div className="mg-provenance-row">
+                      <div className="mg-provenance-top">
+                        <span className="mg-provenance-src">02 · Google Books &amp; Audio</span>
+                        <span className="mg-provenance-badge">Metadata</span>
+                      </div>
+                      <div className="mg-provenance-desc">
+                        Extracts page totals, audiobook duration, chapter counts, and high-res covers.
+                      </div>
+                    </div>
+                    <div className="mg-provenance-row">
+                      <div className="mg-provenance-top">
+                        <span className="mg-provenance-src">03 · Hoard House &amp; Dream SVG</span>
+                        <span className="mg-provenance-badge is-fallback">Zero Broken URLs</span>
+                      </div>
+                      <div className="mg-provenance-desc">
+                        Deterministically generates crisp cloth geometry, monograph posters, or Gemini bespoke SVG covers.
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {/* ── DUAL-PANE READING WORKBENCH ── */}
+              <div className="mg-workbench">
+                {/* LEFT: Proportional Status Strip + Zero-Gap Cover Specimen Catalog */}
+                <main className="mg-catalog-pane">
+                  {books.length > 0 && (
+                    <div className="mg-status-strip-wrap">
+                      <div className="mg-status-bar" aria-label="Shelf status proportions">
+                        {readingCount > 0 && (
+                          <div
+                            className="mg-status-seg mg-status-seg--reading"
+                            style={{ width: `${readingShare}%` }}
+                            onClick={() => setStatusFilter("READING")}
+                            title={`Currently Reading: ${readingCount}`}
+                          />
+                        )}
+                        {queueCount > 0 && (
+                          <div
+                            className="mg-status-seg mg-status-seg--queue"
+                            style={{ width: `${queueShare}%` }}
+                            onClick={() => setStatusFilter("UNSTARTED")}
+                            title={`Queue: ${queueCount}`}
+                          />
+                        )}
+                        {finishedCount > 0 && (
+                          <div
+                            className="mg-status-seg mg-status-seg--finished"
+                            style={{ width: `${finishedShare}%` }}
+                            onClick={() => setStatusFilter("FINISHED")}
+                            title={`Finished: ${finishedCount}`}
+                          />
+                        )}
+                      </div>
+
+                      <div className="mg-status-legend">
+                        <div className="mg-legend-items">
+                          <button
+                            type="button"
+                            className={`mg-legend-item ${statusFilter === "UNSTARTED" || statusFilter === "FINISHED" ? "is-muted" : ""}`}
+                            onClick={() =>
+                              setStatusFilter(statusFilter === "READING" ? "ALL" : "READING")
+                            }
+                          >
+                            <span className="mg-legend-swatch mg-legend-swatch--reading" />
+                            <span>Reading</span>
+                            <span className="tabular-nums">{readingCount}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={`mg-legend-item ${statusFilter === "READING" || statusFilter === "FINISHED" ? "is-muted" : ""}`}
+                            onClick={() =>
+                              setStatusFilter(statusFilter === "UNSTARTED" ? "ALL" : "UNSTARTED")
+                            }
+                          >
+                            <span className="mg-legend-swatch mg-legend-swatch--queue" />
+                            <span>Queue</span>
+                            <span className="tabular-nums">{queueCount}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={`mg-legend-item ${statusFilter === "READING" || statusFilter === "UNSTARTED" ? "is-muted" : ""}`}
+                            onClick={() =>
+                              setStatusFilter(statusFilter === "FINISHED" ? "ALL" : "FINISHED")
+                            }
+                          >
+                            <span className="mg-legend-swatch mg-legend-swatch--finished" />
+                            <span>Finished</span>
+                            <span className="tabular-nums">{finishedCount}</span>
+                          </button>
+                        </div>
+                        <span className="mg-legend-note">
+                          Click volume to inspect · Double-click for studio
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {loading ? (
+                    <div className="mg-empty-box">
+                      <Loader2 size={18} className="mg-spin" aria-hidden="true" />
+                      <div className="mg-empty-copy">Loading library volumes...</div>
+                    </div>
+                  ) : books.length === 0 ? (
+                    <div className="mg-empty-box">
+                      <h2 className="mg-empty-title">Your library shelf is empty</h2>
+                      <p className="mg-empty-copy">
+                        Bind your first print, ebook, or audiobook volume, or populate a starter reading shelf of eight classics to test chapter tracking, Ghost Reader sparring, and OCR page capture.
+                      </p>
+                      <div className="mg-field-group">
+                        <button
+                          type="button"
+                          className="mg-btn mg-btn--primary"
+                          onClick={handleSeedSamples}
+                          disabled={seeding}
+                        >
+                          <Zap size={14} strokeWidth={2.2} aria-hidden="true" />
+                          {seeding ? "Populating Shelf..." : "Load 8 Editorial Volumes"}
+                        </button>
+                        <button
+                          type="button"
+                          className="mg-btn"
+                          onClick={() => setIsAddModalOpen(true)}
+                        >
+                          <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+                          Bind First Volume
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <ShelfGrid
+                      books={books}
+                      coverMode={coverMode}
+                      posterSeries={posterSeries}
+                      statusFilter={statusFilter}
+                      selectedBookId={activePreviewBook?.id || null}
+                      alchemizingIds={alchemizingIds}
+                      onSelectBook={(b) => setPreviewBookId(b.id)}
+                      onOpenStudio={(b) => setStudioBook(b)}
+                      onOpenAddModal={(defaultStatus) => {
+                        setAddModalStatus(defaultStatus || "READING");
+                        setIsAddModalOpen(true);
+                      }}
+                      onTryResolveCover={handleTryResolveCover}
+                      onAlchemizeBook={handleGenerateAiCoverForBook}
+                    />
+                  )}
+                </main>
+
+                {/* RIGHT: Sticky Reversed-Ink Live Reading Desk */}
+                <ReadingDeskInspector
+                  book={activePreviewBook}
+                  totalBooks={books.length}
+                  coverMode={coverMode}
+                  posterSeries={posterSeries}
+                  isAlchemizing={
+                    activePreviewBook ? Boolean(alchemizingIds[activePreviewBook.id]) : false
+                  }
+                  onOpenStudio={(b) => setStudioBook(b)}
+                  onUpdateBook={handleBookUpdated}
+                  onAlchemize={handleGenerateAiCoverForBook}
+                  onOpenAddModal={() => {
+                    setAddModalStatus("READING");
+                    setIsAddModalOpen(true);
+                  }}
+                  onSeedSamples={handleSeedSamples}
+                  seeding={seeding}
+                />
+              </div>
+            </>
+          )}
+
+          {/* ── ADD BOOK MODAL ── */}
+          <AddBookModal
+            isOpen={isAddModalOpen}
+            initialStatus={addModalStatus}
+            onClose={() => setIsAddModalOpen(false)}
+            onBookCreated={(newBook) => {
+              setBooks((prev) => [newBook, ...prev]);
+              setPreviewBookId(newBook.id);
             }}
           />
-        ) : (
-          <>
-            {/* ── SUB-NAV RAIL ── */}
-            <div className="m-rail">
-              <span style={{ fontWeight: 900, color: "var(--ink)" }}>MARGINALIA</span>
-
-              {/* Status Shelf Filter Tabs */}
-              <span className="m-seg" id="shelf-filter" style={{ marginLeft: "6px" }}>
-                <button
-                  data-f="all"
-                  aria-pressed={statusFilter === "ALL"}
-                  type="button"
-                  onClick={() => {
-                    playSound.click();
-                    setStatusFilter("ALL");
-                  }}
-                  title="View all categorized status shelves"
-                >
-                  ALL SHELVES ({books.length})
-                </button>
-                <button
-                  data-f="reading"
-                  aria-pressed={statusFilter === "READING"}
-                  type="button"
-                  onClick={() => {
-                    playSound.click();
-                    setStatusFilter("READING");
-                  }}
-                  title="View Currently Reading volumes"
-                >
-                  ⚡ READING ({readingCount})
-                </button>
-                <button
-                  data-f="queue"
-                  aria-pressed={statusFilter === "QUEUE"}
-                  type="button"
-                  onClick={() => {
-                    playSound.click();
-                    setStatusFilter("QUEUE");
-                  }}
-                  title="View Queue and To-Read volumes"
-                >
-                  ⏳ TO READ ({queueCount})
-                </button>
-                <button
-                  data-f="finished"
-                  aria-pressed={statusFilter === "FINISHED"}
-                  type="button"
-                  onClick={() => {
-                    playSound.click();
-                    setStatusFilter("FINISHED");
-                  }}
-                  title="View Completed volumes"
-                >
-                  🏆 FINISHED ({finishedCount})
-                </button>
-              </span>
-
-              <span className="sp" />
-
-              {/* Top ADD VOLUME Button */}
-              <button
-                type="button"
-                className="m-top-add-btn"
-                onClick={() => {
-                  playSound.click();
-                  setAddModalStatus("READING");
-                  setIsAddModalOpen(true);
-                }}
-                style={{
-                  fontFamily: "var(--mono)",
-                  fontSize: "10.5px",
-                  fontWeight: 900,
-                  padding: "5px 12px",
-                  border: "var(--b) solid var(--ink)",
-                  background: "var(--yellow)",
-                  color: "#0A0A0A",
-                  boxShadow: "2px 2px 0 var(--ink)",
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  marginRight: "8px",
-                  whiteSpace: "nowrap",
-                }}
-                title="Add a new volume to your library"
-              >
-                ＋ ADD VOLUME
-              </button>
-
-              {/* Paper Theme Switcher */}
-              <span className="m-seg" id="papers">
-                <button
-                  data-p="cream"
-                  aria-pressed={paperTheme === "cream"}
-                  suppressHydrationWarning
-                  type="button"
-                  onClick={() => {
-                    playSound.click();
-                    setPaperTheme("cream");
-                  }}
-                >
-                  CREAM
-                </button>
-                <button
-                  data-p="sand"
-                  aria-pressed={paperTheme === "sand"}
-                  suppressHydrationWarning
-                  type="button"
-                  onClick={() => {
-                    playSound.click();
-                    setPaperTheme("sand");
-                  }}
-                >
-                  SAND
-                </button>
-                <button
-                  data-p="ink"
-                  aria-pressed={paperTheme === "ink"}
-                  suppressHydrationWarning
-                  type="button"
-                  onClick={() => {
-                    playSound.click();
-                    setPaperTheme("ink");
-                  }}
-                >
-                  INK
-                </button>
-              </span>
-            </div>
-
-            {/* ── SHELF HEADER ── */}
-            <div className="shead">
-              <div>
-                <h1>The Shelf</h1>
-                <div className="sub">
-                  {totalVols} VOLUMES · {totalNotes} NOTES · {totalPromoted} PROMOTED TO TIL
-                </div>
-              </div>
-
-              {/* Cover Mode Toggle */}
-              <div className="jack">
-                <span className="lb">COVERS</span>
-                <span className="m-seg" id="jack">
-                  <button
-                    data-j="real"
-                    aria-pressed={coverMode === "jackets"}
-                    suppressHydrationWarning
-                    type="button"
-                    onClick={() => {
-                      playSound.click();
-                      setCoverMode("jackets");
-                    }}
-                  >
-                    JACKETS
-                  </button>
-                  <button
-                    data-j="poster"
-                    aria-pressed={coverMode === "poster"}
-                    suppressHydrationWarning
-                    type="button"
-                    onClick={() => {
-                      playSound.click();
-                      setCoverMode("poster");
-                    }}
-                  >
-                    POSTER
-                  </button>
-                  <button
-                    data-j="dream"
-                    aria-pressed={coverMode === "dream"}
-                    suppressHydrationWarning
-                    type="button"
-                    onClick={() => {
-                      playSound.click();
-                      setCoverMode("dream");
-                    }}
-                  >
-                    AI DREAM
-                  </button>
-                  <button
-                    data-j="house"
-                    aria-pressed={coverMode === "house"}
-                    suppressHydrationWarning
-                    type="button"
-                    onClick={() => {
-                      playSound.click();
-                      setCoverMode("house");
-                    }}
-                  >
-                    HOUSE
-                  </button>
-                </span>
-
-                {/* AI Dream Batch Trigger */}
-                {coverMode === "dream" && (
-                  <button
-                    type="button"
-                    disabled={alchemizingAll}
-                    onClick={handleGenerateAllAiCovers}
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: "9.5px",
-                      fontWeight: 900,
-                      letterSpacing: "0.08em",
-                      height: "32px",
-                      padding: "0 10px",
-                      marginLeft: "6px",
-                      background: "linear-gradient(135deg, #FFE600 0%, #00F0FF 100%)",
-                      color: "#000000",
-                      border: "1.5px solid var(--ink)",
-                      boxShadow: "2px 2px 0 var(--ink)",
-                      cursor: "pointer",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "4px",
-                      whiteSpace: "nowrap",
-                    }}
-                    title="Batch synthesize bespoke AI Dream vector jackets with Gemini for ungenerated volumes"
-                  >
-                    {alchemizingAll ? "✨ ALCHEMIZING..." : "✨ ALCHEMIZE ALL"}
-                  </button>
-                )}
-
-                {/* Poster Series Sub-Toggle */}
-                {coverMode === "poster" && (
-                  <span className="m-seg" id="poster-series" style={{ marginLeft: "4px" }}>
-                    <button
-                      data-s="daylight"
-                      aria-pressed={posterSeries === "daylight"}
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => {
-                        playSound.click();
-                        setPosterSeries("daylight");
-                      }}
-                      title="Daylight: Pale grounds, dark ink type, zero glow"
-                    >
-                      DAYLIGHT
-                    </button>
-                    <button
-                      data-s="neon"
-                      aria-pressed={posterSeries === "neon"}
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => {
-                        playSound.click();
-                        setPosterSeries("neon");
-                      }}
-                      title="Neon: Dark ground, glowing saturated ink & authentic sign flicker"
-                    >
-                      NEON
-                    </button>
-                    <button
-                      data-s="mixed"
-                      aria-pressed={posterSeries === "mixed"}
-                      suppressHydrationWarning
-                      type="button"
-                      onClick={() => {
-                        playSound.click();
-                        setPosterSeries("mixed");
-                      }}
-                      title="Mixed: Dynamic blend of Daylight and Neon series"
-                    >
-                      MIXED
-                    </button>
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="m-note">
-              {coverMode === "poster" ? (
-                posterSeries === "neon" ? (
-                  <>NEON SERIES · NEAR-BLACK GROUNDS WITH SATURATED GLOWING INK &amp; REAL SIGN FLICKER.</>
-                ) : posterSeries === "daylight" ? (
-                  <>DAYLIGHT SERIES · PALE GROUNDS, DARK INK TYPE, FLAT COLOUR &amp; PIN-SHARP THUMBNAIL READABILITY.</>
-                ) : (
-                  <>MIXED SERIES · DYNAMIC DETERMINISTIC DUAL-SERIES PALETTES PER TITLE.</>
-                )
-              ) : coverMode === "dream" ? (
-                <>AI DREAM EDITION · BESPOKE GEMINI VECTOR JACKETS &amp; CONCEPTUAL ESSENCE SYNTHESIS.</>
-              ) : (
-                <>JACKETS PULLS REAL PUBLISHER ART · POSTER RENDERS MODERN ILLUSTRATED EDITORIAL JACKETS · AI DREAM SYNTHESIZES BESPOKE VECTOR ART · HOUSE REBINDS IN UNIFIED GEOMETRIC MINIMALISM.</>
-              )}
-            </div>
-
-            {/* Empty State Banner with 1-click Seed Sample */}
-            {!loading && books.length === 0 && (
-              <div
-                style={{
-                  padding: "24px",
-                  background: "var(--card)",
-                  border: "var(--b) dashed var(--ink)",
-                  marginBottom: "32px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: "16px",
-                }}
-              >
-                <div>
-                  <div style={{ fontFamily: "var(--display)", fontSize: "20px", fontWeight: 800 }}>
-                    YOUR SHELF IS EMPTY
-                  </div>
-                  <div
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: "11px",
-                      opacity: 0.65,
-                      marginTop: "4px",
-                    }}
-                  >
-                    Bind your first book volume or populate a starter shelf of classics.
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", gap: "10px" }}>
-                  <button
-                    type="button"
-                    disabled={seeding}
-                    onClick={handleSeedSamples}
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: "10.5px",
-                      fontWeight: 800,
-                      padding: "8px 14px",
-                      border: "2px solid var(--ink)",
-                      boxShadow: "2px 2px 0 var(--ink)",
-                      background: "var(--yellow)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {seeding ? "POPULATING..." : "📚 LOAD SAMPLE SHELF"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsAddModalOpen(true)}
-                    style={{
-                      fontFamily: "var(--mono)",
-                      fontSize: "10.5px",
-                      fontWeight: 800,
-                      padding: "8px 14px",
-                      border: "2px solid var(--ink)",
-                      boxShadow: "2px 2px 0 var(--ink)",
-                      background: "var(--card)",
-                      cursor: "pointer",
-                    }}
-                  >
-                    ＋ ADD VOLUME
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* ── THE SHELF GRID ── */}
-            {loading ? (
-              <div style={{ fontFamily: "var(--mono)", fontSize: "12px", padding: "40px 0" }}>
-                LOADING THE SHELF...
-              </div>
-            ) : (
-              <ShelfGrid
-                books={books}
-                coverMode={coverMode}
-                posterSeries={posterSeries}
-                statusFilter={statusFilter}
-                alchemizingBookId={alchemizingBookId}
-                onAlchemize={handleGenerateAiCoverForBook}
-                onSelectBook={(b) => setSelectedBook(b)}
-                onAddVolume={(defaultStatus) => {
-                  setAddModalStatus(defaultStatus || "READING");
-                  setIsAddModalOpen(true);
-                }}
-                onSearchAgain={(b) => {
-                  setSelectedBook(b);
-                }}
-                onPasteUrl={(b) => {
-                  setSelectedBook(b);
-                }}
-                onUpload={(b) => {
-                  setSelectedBook(b);
-                }}
-              />
-            )}
-          </>
-        )}
-
-        {/* ── ADD BOOK MODAL ── */}
-        <AddBookModal
-          isOpen={isAddModalOpen}
-          initialStatus={addModalStatus}
-          onClose={() => setIsAddModalOpen(false)}
-          onBookCreated={(newBook) => {
-            setBooks((prev) => [newBook, ...prev]);
-            setSelectedBook(newBook);
-          }}
-        />
+        </div>
       </div>
     </AppPage>
   );
