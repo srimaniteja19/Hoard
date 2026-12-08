@@ -174,10 +174,10 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
   return (
     <aside
       style={{
-        borderRight: `3px solid ${tokens.borderPrimary}`,
+        borderRight: `1px solid ${tokens.borderPrimary}`,
         background: tokens.sidebarBg,
         color: tokens.textPrimary,
-        padding: "0 0 60px",
+        padding: "0 0 40px",
         height: "100%",
         minHeight: 0,
         overflowY: "auto",
@@ -223,57 +223,6 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
             {course.provider || "COURSE"}
           </span>
           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            {onEditCourse && (
-              <button
-                type="button"
-                className="nb-touch-target"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  playSound.click();
-                  onEditCourse();
-                }}
-                aria-label="Edit course metadata"
-                title="Edit course metadata"
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  cursor: "pointer",
-                  padding: "2px",
-                  opacity: 0.78,
-                  color: tokens.textPrimary,
-                  display: "grid",
-                  placeItems: "center",
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.opacity = "1")}
-                onMouseLeave={(e) => (e.currentTarget.style.opacity = "0.78")}
-              >
-                <Pencil size={11} />
-              </button>
-            )}
-            {onDeleteCourse && (
-              <button
-                type="button"
-                className="nb-touch-target"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  playSound.click();
-                  onDeleteCourse();
-                }}
-                aria-label="Delete course"
-                title="Delete course"
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  cursor: "pointer",
-                  padding: "2px",
-                  color: tokens.dangerText,
-                  display: "grid",
-                  placeItems: "center",
-                }}
-              >
-                <Trash2 size={11} />
-              </button>
-            )}
             <span>{course.startedAt ? new Date(course.startedAt).toLocaleDateString([], { month: "short", year: "numeric" }).toUpperCase() : "COURSE"}</span>
             {onClose && (
               <button
@@ -283,42 +232,27 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
                 aria-label="Close outline drawer"
                 title="Close outline drawer"
                 style={{
-                  border: `1.5px solid ${tokens.borderPrimary}`,
-                  background: isDark ? "#242A38" : "#EBE7DC",
+                  border: `1px solid ${tokens.borderPrimary}`,
+                  background: isDark ? "#242A38" : tokens.cardBg,
                   color: tokens.textPrimary,
                   cursor: "pointer",
-                  padding: "2px 6px",
+                  padding: "2px 7px",
                   fontSize: "9px",
                   fontWeight: 800,
                   display: "inline-flex",
                   alignItems: "center",
                   gap: "3px",
-                  borderRadius: "2px",
                   marginLeft: "4px",
                 }}
               >
                 <span>✕</span>
-                <span>CLOSE</span>
+                <span>HIDE</span>
               </button>
             )}
           </div>
         </div>
 
-        <h3
-          style={{
-            margin: "0 0 10px",
-            fontFamily: "var(--display, sans-serif)",
-            fontWeight: 800,
-            fontSize: "19px",
-            lineHeight: 1.05,
-            letterSpacing: "-0.03em",
-            color: tokens.textPrimary,
-          }}
-        >
-          {course.title}
-        </h3>
-
-        {courses.length > 1 && (
+        {courses.length > 1 ? (
           <div style={{ marginBottom: "10px" }}>
             <select
               aria-label="Switch course notebook"
@@ -329,11 +263,12 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
               }}
               style={{
                 width: "100%",
-                padding: "5px 8px",
-                fontFamily: "var(--mono, monospace)",
-                fontSize: "10px",
-                fontWeight: 700,
-                border: `1.5px solid ${tokens.borderPrimary}`,
+                padding: "6px 8px",
+                fontFamily: "var(--display, sans-serif)",
+                fontSize: "16px",
+                fontWeight: 800,
+                letterSpacing: "-0.02em",
+                border: `1px solid ${tokens.borderPrimary}`,
                 background: tokens.cardBg,
                 color: tokens.textPrimary,
                 cursor: "pointer",
@@ -346,13 +281,27 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
               ))}
             </select>
           </div>
+        ) : (
+          <h3
+            style={{
+              margin: "0 0 10px",
+              fontFamily: "var(--display, sans-serif)",
+              fontWeight: 800,
+              fontSize: "19px",
+              lineHeight: 1.05,
+              letterSpacing: "-0.03em",
+              color: tokens.textPrimary,
+            }}
+          >
+            {course.title}
+          </h3>
         )}
 
         {/* Progress Bar */}
         <div
           style={{
-            height: "8px",
-            border: `1.5px solid ${tokens.borderPrimary}`,
+            height: "6px",
+            border: `1px solid ${tokens.borderPrimary}`,
             background: tokens.cardBg,
             display: "flex",
             overflow: "hidden",
@@ -361,14 +310,14 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
           <span
             style={{
               width: `${writtenPct}%`,
-              background: "#B8F04A",
+              background: isDark ? "#53B692" : "#3A9A78",
               display: "block",
             }}
           />
           <span
             style={{
               width: `${unwrittenPct}%`,
-              background: "repeating-linear-gradient(45deg, #FCE94F 0 5px, rgba(0,0,0,0.3) 5px 10px)",
+              background: isDark ? "#E06B60" : "#D1493E",
               display: "block",
             }}
           />
@@ -407,7 +356,7 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
               fontFamily: "var(--mono, monospace)",
               fontSize: "11px",
               fontWeight: 600,
-              border: `1.5px solid ${tokens.borderPrimary}`,
+              border: `1px solid ${tokens.borderPrimary}`,
               background: tokens.cardBg,
               color: tokens.textPrimary,
             }}
@@ -1274,7 +1223,7 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
       )}
 
       {/* Sidebar Footer Action Buttons */}
-      <div style={{ padding: "16px 18px 0", marginTop: "12px", borderTop: `2px solid ${tokens.borderSubtle}`, flexShrink: 0 }}>
+      <div style={{ padding: "14px 18px 0", marginTop: "12px", borderTop: `1px solid ${tokens.borderSubtle}`, flexShrink: 0 }}>
         {/* Add Page Button */}
         <button
           type="button"
@@ -1285,15 +1234,14 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
             fontSize: "10px",
             fontWeight: 800,
             letterSpacing: "0.13em",
-            border: `2px solid ${tokens.borderPrimary}`,
-            background: tokens.accentColor,
-            color: tokens.accentFg,
-            padding: "9px",
+            border: `1px solid ${tokens.borderPrimary}`,
+            background: tokens.textPrimary,
+            color: tokens.cardBg,
+            padding: "8px",
             cursor: "pointer",
-            boxShadow: tokens.boxShadow,
             marginBottom: "8px",
           }}
-          onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.9")}
+          onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.88")}
           onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
         >
           ＋ ADD A PAGE
@@ -1310,10 +1258,10 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
               fontSize: "10px",
               fontWeight: 700,
               letterSpacing: "0.13em",
-              border: `2px solid ${tokens.borderPrimary}`,
+              border: `1px solid ${tokens.borderPrimary}`,
               background: tokens.cardBg,
               color: tokens.textPrimary,
-              padding: "9px",
+              padding: "8px",
               cursor: "pointer",
               marginBottom: "8px",
               display: "flex",
@@ -1338,17 +1286,77 @@ export const OutlineSidebar: React.FC<OutlineSidebarProps> = ({
             fontSize: "9px",
             fontWeight: 700,
             letterSpacing: "0.13em",
-            border: isInk ? "2px solid rgba(255,255,255,0.2)" : "2px solid #0A0A0A",
+            border: `1px solid ${tokens.borderSubtle}`,
             background: "transparent",
-            color: isInk ? "#F0EDE4" : "#0A0A0A",
-            padding: "8px",
+            color: tokens.textPrimary,
+            padding: "7px",
             cursor: "pointer",
+            marginBottom: "8px",
           }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = isInk ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)")}
+          onMouseEnter={(e) => (e.currentTarget.style.background = tokens.popoverHoverBg)}
           onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
         >
           ← ALL NOTEBOOKS
         </button>
+
+        {(onEditCourse || onDeleteCourse) && (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: "6px" }}>
+            {onEditCourse ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playSound.click();
+                  onEditCourse();
+                }}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  cursor: "pointer",
+                  padding: "3px 0",
+                  fontFamily: "var(--mono, monospace)",
+                  fontSize: "9px",
+                  fontWeight: 700,
+                  color: tokens.textMuted,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+              >
+                <Pencil size={10} />
+                <span>EDIT COURSE</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            {onDeleteCourse && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playSound.click();
+                  onDeleteCourse();
+                }}
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  cursor: "pointer",
+                  padding: "3px 0",
+                  fontFamily: "var(--mono, monospace)",
+                  fontSize: "9px",
+                  fontWeight: 700,
+                  color: tokens.dangerText,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                }}
+              >
+                <Trash2 size={10} />
+                <span>DELETE</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </aside>
   );

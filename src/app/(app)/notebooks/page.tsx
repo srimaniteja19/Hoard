@@ -88,6 +88,16 @@ import { NotebookTheme, TypographyStyle, TYPOGRAPHY_FONTS, getThemeTokens } from
 import { PageCoverBanner } from "@/components/notebooks/PageCoverBanner";
 import { PageEmbeddedMedia } from "@/components/notebooks/PageEmbeddedMedia";
 import { GenerateTopicModal } from "@/components/notebooks/GenerateTopicModal";
+import { WorkbenchTabBar } from "@/components/notebooks/WorkbenchTabBar";
+import { WorkbenchSplitPane } from "@/components/notebooks/WorkbenchSplitPane";
+import {
+  closeWorkbenchTab,
+  openWorkbenchTab,
+  pickDefaultSplitLesson,
+  resolveWorkbenchTab,
+  SplitPaneMode,
+  WorkbenchTab,
+} from "@/lib/notebooks/workbench";
 
 const MAX_INLINE_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_SEARCH_RESULTS = 60;
@@ -247,6 +257,25 @@ export default function NotebooksPage() {
   const [showAppearanceMenu, setShowAppearanceMenu] = useState(false);
   const [showHelpMenu, setShowHelpMenu] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  // Obsidian Research Workbench (Opened Course View Only)
+  const [openTabs, setOpenTabs] = useState<WorkbenchTab[]>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const raw = sessionStorage.getItem("hoard_nb_wb_tabs_v1");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) return parsed;
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return [];
+  });
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitMode, setSplitMode] = useState<SplitPaneMode>("transcript");
+  const [compareTab, setCompareTab] = useState<WorkbenchTab | null>(null);
   const aiMenuRef = useRef<HTMLDivElement>(null);
   const pageMoreMenuRef = useRef<HTMLDivElement>(null);
   const appearanceMenuRef = useRef<HTMLDivElement>(null);
@@ -287,6 +316,11 @@ export default function NotebooksPage() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setShowQuickSwitcher((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === "\\") {
+        e.preventDefault();
+        if (view === "course") {
+          setSplitOpen((prev) => !prev);
+        }
       } else if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
         e.preventDefault();
         if (isMobile) setMobileSidebarOpen((prev) => !prev);
@@ -308,7 +342,7 @@ export default function NotebooksPage() {
     };
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [isFocusMode, isMobile, mobileSidebarOpen]);
+  }, [isFocusMode, isMobile, mobileSidebarOpen, view]);
 
   useEffect(() => {
     const el = mobileDrawerRef.current;
@@ -541,6 +575,105 @@ export default function NotebooksPage() {
 
   const currentBlocks = currentLesson?.blocks || [];
   const wordCount = computeWordCount(currentBlocks);
+
+  // Keep Obsidian Workbench tabs & comparison pointer synchronized when viewing a course
+  useEffect(() => {
+    if (view !== "course" || !currentCourse || !currentLesson) return;
+    setOpenTabs((prev) => openWorkbenchTab(prev, currentCourse.id, currentLesson.id, 8));
+  }, [view, currentCourse, currentLesson]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      sessionStorage.setItem("hoard_nb_wb_tabs_v1", JSON.stringify(openTabs));
+    } catch {
+      // ignore storage errors
+    }
+  }, [openTabs]);
+
+  const resolvedWorkbenchTabs = React.useMemo(
+    () =>
+      openTabs
+        .map((t) => resolveWorkbenchTab(courses, t))
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+    [courses, openTabs]
+  );
+
+  const handleCloseWorkbenchTab = (lessonId: string) => {
+    if (!currentLesson) return;
+    const { tabs: nextTabs, nextActive } = closeWorkbenchTab(openTabs, lessonId, currentLesson.id);
+    setOpenTabs(nextTabs);
+    if (nextActive && !isSameId(nextActive.lessonId, currentLesson.id)) {
+      navigateToLesson(nextActive.lessonId);
+    }
+  };
+
+  const handleToggleSplitPane = () => {
+    playSound.click();
+    setSplitOpen((prev) => {
+      const next = !prev;
+      if (next && splitMode === "lesson" && currentCourse && currentLesson) {
+        if (!compareTab || isSameId(compareTab.lessonId, currentLesson.id)) {
+          setCompareTab(pickDefaultSplitLesson(courses, currentCourse.id, currentLesson.id));
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleChangeSplitMode = (mode: SplitPaneMode) => {
+    playSound.click();
+    setSplitMode(mode);
+    if (mode === "lesson" && currentCourse && currentLesson) {
+      if (!compareTab || isSameId(compareTab.lessonId, currentLesson.id)) {
+        setCompareTab(pickDefaultSplitLesson(courses, currentCourse.id, currentLesson.id));
+      }
+    }
+  };
+
+  const handleSwapSplitPanes = () => {
+    if (!currentCourse || !currentLesson || !compareTab) return;
+    const prevActive: WorkbenchTab = { courseId: currentCourse.id, lessonId: currentLesson.id };
+    const targetLessonId = compareTab.lessonId;
+    setCompareTab(prevActive);
+    navigateToLesson(targetLessonId);
+  };
+
+  const handleSaveLessonTranscript = (transcriptText: string) => {
+    if (!currentCourse || !currentLesson) return;
+    const updated = courses.map((c) => {
+      if (!isSameId(c.id, currentCourse.id)) return c;
+      return {
+        ...c,
+        modules: c.modules.map((m, mIdx) => {
+          if (mIdx !== currentModuleIdx) return m;
+          return {
+            ...m,
+            lessons: m.lessons.map((l, lIdx) =>
+              lIdx === currentLessonIdx
+                ? { ...l, transcript: { text: transcriptText, cues: l.transcript?.cues || [] } }
+                : l
+            ),
+          };
+        }),
+      };
+    });
+    saveStoredCourses(updated);
+    setCourses(updated);
+    playSound.click();
+  };
+
+  const handleInsertQuoteFromReference = (quoteText: string, attribution: string) => {
+    if (!currentCourse || !currentLesson) return;
+    const quoteBlock: Block = {
+      id: generateBlockId(),
+      type: "quote",
+      text: quoteText,
+      attribution,
+    };
+    handleUpdateBlocks([...currentBlocks, quoteBlock]);
+    playSound.pop();
+  };
 
   const lessonAncestors = currentLesson && currentModule
     ? getLessonAncestors(currentModule.lessons, currentLesson.id)
@@ -2142,7 +2275,7 @@ export default function NotebooksPage() {
         <div
           className="nb-topbar no-print"
           style={{
-            borderBottom: `3px solid ${tokens.borderPrimary}`,
+            borderBottom: view === "course" ? `1.5px solid ${tokens.borderPrimary}` : `3px solid ${tokens.borderPrimary}`,
             background: tokens.canvasBg,
           }}
         >
@@ -2257,12 +2390,12 @@ export default function NotebooksPage() {
               fontSize: "9px",
               fontWeight: 700,
               letterSpacing: "0.1em",
-              border: `2px solid ${tokens.borderPrimary}`,
+              border: view === "course" ? `1px solid ${tokens.borderPrimary}` : `2px solid ${tokens.borderPrimary}`,
               background: tokens.cardBg,
               color: tokens.textPrimary,
               padding: "4px 8px",
               cursor: "pointer",
-              boxShadow: tokens.isDark ? "2px 2px 0 rgba(0,0,0,0.6)" : "2px 2px 0 #0A0A0A",
+              boxShadow: view === "course" ? "none" : tokens.isDark ? "2px 2px 0 rgba(0,0,0,0.6)" : "2px 2px 0 #0A0A0A",
               flex: "none",
             }}
             onMouseEnter={(e) => (e.currentTarget.style.background = tokens.popoverHoverBg)}
@@ -2306,12 +2439,12 @@ export default function NotebooksPage() {
                 fontSize: "9px",
                 fontWeight: 800,
                 letterSpacing: "0.08em",
-                border: `2px solid ${tokens.borderPrimary}`,
-                background: showAppearanceMenu ? "#FCE94F" : tokens.cardBg,
-                color: showAppearanceMenu ? "#0A0A0A" : tokens.textPrimary,
+                border: view === "course" ? `1px solid ${tokens.borderPrimary}` : `2px solid ${tokens.borderPrimary}`,
+                background: showAppearanceMenu ? tokens.accentColor : tokens.cardBg,
+                color: showAppearanceMenu ? tokens.accentFg : tokens.textPrimary,
                 padding: "4px 8px",
                 cursor: "pointer",
-                boxShadow: tokens.isDark ? "2px 2px 0 rgba(0,0,0,0.6)" : "2px 2px 0 #0A0A0A",
+                boxShadow: view === "course" ? "none" : tokens.isDark ? "2px 2px 0 rgba(0,0,0,0.6)" : "2px 2px 0 #0A0A0A",
               }}
             >
               <span>Aa</span>
@@ -2451,12 +2584,12 @@ export default function NotebooksPage() {
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                border: `2px solid ${tokens.borderPrimary}`,
-                background: showHelpMenu ? "#FCE94F" : tokens.cardBg,
-                color: showHelpMenu ? "#0A0A0A" : tokens.textPrimary,
+                border: view === "course" ? `1px solid ${tokens.borderPrimary}` : `2px solid ${tokens.borderPrimary}`,
+                background: showHelpMenu ? tokens.accentColor : tokens.cardBg,
+                color: showHelpMenu ? tokens.accentFg : tokens.textPrimary,
                 padding: "4px 7px",
                 cursor: "pointer",
-                boxShadow: tokens.isDark ? "2px 2px 0 rgba(0,0,0,0.6)" : "2px 2px 0 #0A0A0A",
+                boxShadow: view === "course" ? "none" : tokens.isDark ? "2px 2px 0 rgba(0,0,0,0.6)" : "2px 2px 0 #0A0A0A",
               }}
             >
               <HelpCircle size={13} />
@@ -2498,6 +2631,10 @@ export default function NotebooksPage() {
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <span style={{ color: tokens.textSecondary }}>Toggle sidebar</span>
                     <strong>⌘\ / Ctrl+\</strong>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span style={{ color: tokens.textSecondary }}>Split Reference Pane</span>
+                    <strong>⌘⇧\ / Ctrl+Shift+\</strong>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between" }}>
                     <span style={{ color: tokens.textSecondary }}>Zen Focus Mode</span>
@@ -2974,17 +3111,37 @@ export default function NotebooksPage() {
       )}
 
       {view === "course" && currentCourse && (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: isFocusMode || (!isMobile && sidebarCollapsed) ? "1fr" : isMobile ? "1fr" : "300px minmax(0, 1fr)",
-            flex: 1,
-            minHeight: 0,
-            height: "100%",
-            overflow: "hidden",
-            position: "relative",
-          }}
-        >
+        <div className="nb-wb-shell nb-workbench-active">
+          {!isFocusMode && currentLesson && (
+            <WorkbenchTabBar
+              tabs={resolvedWorkbenchTabs}
+              activeLessonId={currentLesson.id}
+              activeCourseId={currentCourse.id}
+              sidebarCollapsed={sidebarCollapsed}
+              isMobile={isMobile}
+              splitOpen={splitOpen}
+              splitMode={splitMode}
+              tokens={tokens}
+              onToggleSidebar={() => {
+                if (isMobile) setMobileSidebarOpen((prev) => !prev);
+                else setSidebarCollapsed((prev) => !prev);
+              }}
+              onSelectTab={(tab) => navigateToLesson(tab.lesson.id)}
+              onCloseTab={handleCloseWorkbenchTab}
+              onToggleSplit={handleToggleSplitPane}
+              onChangeSplitMode={handleChangeSplitMode}
+            />
+          )}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: isFocusMode || (!isMobile && sidebarCollapsed) ? "1fr" : isMobile ? "1fr" : "300px minmax(0, 1fr)",
+              flex: 1,
+              minHeight: 0,
+              overflow: "hidden",
+              position: "relative",
+            }}
+          >
           {/* Floating Exit Focus Mode Button */}
           {isFocusMode && (
             <button
@@ -3142,6 +3299,33 @@ export default function NotebooksPage() {
               />
             </div>
           )}
+
+          {/* Right Study Desk: Optional Split Reference Pane + Active Synthesis Editor */}
+          <div
+            className="nb-wb-split-grid"
+            data-split={splitOpen && !isFocusMode ? "true" : "false"}
+            style={{ color: tokens.borderPrimary }}
+          >
+            {splitOpen && !isFocusMode && currentLesson && (
+              <WorkbenchSplitPane
+                mode={splitMode}
+                courses={courses}
+                activeCourse={currentCourse}
+                activeLesson={currentLesson}
+                compareTab={compareTab}
+                tokens={tokens}
+                isAnalyzingGaps={isAnalyzingGaps}
+                onChangeMode={handleChangeSplitMode}
+                onSelectCompareLesson={(tab) => setCompareTab(tab)}
+                onSwapPanes={handleSwapSplitPanes}
+                onOpenCompareInEditor={(tab) => navigateToLesson(tab.lessonId)}
+                onSaveTranscript={handleSaveLessonTranscript}
+                onConvertTranscriptToNotes={handleConvertToNotes}
+                onAnalyzeGaps={handleAnalyzeTranscript}
+                onInsertQuoteToActive={handleInsertQuoteFromReference}
+                onClose={() => setSplitOpen(false)}
+              />
+            )}
 
           {/* Main Notebook Page Area */}
           <main
@@ -3562,13 +3746,23 @@ export default function NotebooksPage() {
                       fontWeight: 800,
                       letterSpacing: "0.08em",
                       padding: "3px 8px",
-                      border: `1.5px solid ${tokens.borderPrimary}`,
+                      border: `1px solid ${
+                        currentLesson.watched
+                          ? lessonState({ wordCount }) === "written"
+                            ? tokens.isDark ? "#53B692" : "#3A9A78"
+                            : tokens.isDark ? "#E06B60" : "#D1493E"
+                          : tokens.borderPrimary
+                      }`,
                       background: currentLesson.watched
                         ? lessonState({ wordCount }) === "written"
-                          ? "#B8F04A"
-                          : "#FF2D8A"
+                          ? tokens.isDark ? "#1B2F28" : "#E3F2EC"
+                          : tokens.isDark ? "#361D1B" : "#FAE4E2"
                         : tokens.cardBg,
-                      color: currentLesson.watched ? "#0A0A0A" : tokens.textPrimary,
+                      color: currentLesson.watched
+                        ? lessonState({ wordCount }) === "written"
+                          ? tokens.isDark ? "#53B692" : "#1F6E52"
+                          : tokens.isDark ? "#E06B60" : "#B5352B"
+                        : tokens.textPrimary,
                       cursor: "pointer",
                       display: "inline-flex",
                       alignItems: "center",
@@ -3600,19 +3794,18 @@ export default function NotebooksPage() {
                         setShowPageMoreMenu(false);
                       }}
                       style={{
-                        border: isInk ? `1.5px solid ${tokens.borderPrimary}` : "1.5px solid #0A0A0A",
-                        background: isInk ? "#242A38" : "#5B3FD9",
-                        color: isInk ? "#FCE94F" : "#FFFFFF",
+                        border: `1px solid ${tokens.borderPrimary}`,
+                        background: tokens.textPrimary,
+                        color: tokens.cardBg,
                         fontFamily: "var(--mono, monospace)",
                         fontSize: "9px",
                         fontWeight: 800,
-                        letterSpacing: "0.1em",
                         padding: "5px 10px",
+                        letterSpacing: "0.1em",
                         cursor: "pointer",
                         display: "flex",
                         alignItems: "center",
                         gap: "6px",
-                        boxShadow: isInk ? "2px 2px 0 rgba(0,0,0,0.5)" : "2px 2px 0 #0A0A0A",
                         transition: "all 0.1s ease",
                       }}
                     >
@@ -4416,6 +4609,8 @@ export default function NotebooksPage() {
               )}
             </div>
           </main>
+          </div>
+        </div>
         </div>
       )}
 
